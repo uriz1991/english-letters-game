@@ -413,6 +413,16 @@ canvas.trace{background:#fff;border-radius:20px;box-shadow:0 4px 0 var(--line);t
 .wl-letters{display:flex;justify-content:center;gap:10px;margin:6px 0 2px}
 .wl-tile{min-width:58px;height:66px;border:0;border-radius:16px;background:var(--blue-soft);box-shadow:0 4px 0 var(--line);font:inherit;font-size:38px;font-weight:800;color:var(--ink)}
 .wl-arrow{text-align:center;font-size:26px;color:var(--muted);margin:2px 0}
+.say-score{display:flex;align-items:baseline;justify-content:center;gap:6px;margin:8px 0 2px;direction:ltr}
+.say-score b{font-size:44px;color:var(--green,#1f9d55);line-height:1}
+.say-score small{font-size:16px;color:var(--muted)}
+.say-stars{font-size:26px;margin-inline-start:10px;letter-spacing:2px}
+.vw-eq{display:flex;justify-content:center;align-items:center;gap:8px;margin:10px 0 2px}
+.vw-op{font-size:30px;font-weight:800;color:var(--muted)}
+.vw-he-row{display:flex;justify-content:center;gap:18px}
+.vw-he{font-size:46px;font-weight:800;color:var(--orange);line-height:1.3}
+.wl-tile.vw-later{opacity:.35}
+.vw-he.in{font-size:30px;line-height:1}
 .ls-letter .ls-cap{opacity:.45;font-size:62px}.ls-letter .ls-to{font-size:34px;color:var(--muted);align-self:center}
 .ls-snd{color:var(--orange);white-space:nowrap}
 .ls-words{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:8px 0 12px}
@@ -783,7 +793,7 @@ const store = {
   set(k, v) { RAW.set(`p${PID}_${k}`, v); onKidChange(PID); },
   del(k) { RAW.del(`p${PID}_${k}`); onKidChange(PID); },
 };
-const PROFILE_KEYS = ['intro', 'wrote', 'shop', 'look', 'shopSeen', 'shopToast', 'stars', 'stageStars', 'done', 'case', 'level', 'resume', 'mastery', 'time', 'goalDays', 'stickers', 'goal', 'timerMin', 'timerUse', 'guess', 'map', 'freeBits', 'spoken'];
+const PROFILE_KEYS = ['intro', 'wrote', 'shop', 'look', 'shopSeen', 'shopToast', 'stars', 'stageStars', 'done', 'case', 'level', 'resume', 'mastery', 'time', 'goalDays', 'stickers', 'goal', 'timerMin', 'timerUse', 'guess', 'map', 'freeBits', 'spoken', 'says'];
 
 const state = {
   stars: 0, stageStars: {}, done: {}, caseMode: 'upper', level: 1,
@@ -1091,7 +1101,7 @@ const Mic = {
   ok: !!(window.isSecureContext !== false && navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.MediaRecorder),
   SR: window.SpeechRecognition || window.webkitSpeechRecognition || null,
   stream: null, rec: null, url: null, sr: null, gen: 0, timer: null,
-  asrOn() { return !!this.SR && RAW.get('asr', false) === true; },
+  asrOn() { return !!this.SR && RAW.get('asr', true) === true; },   // on by default; a parent can turn it off
   async record(maxMs = 6000) {
     this.release();
     const gen = this.gen;
@@ -1152,6 +1162,63 @@ function sayScore(target, heard) {
     const H = new Set(enWords(hd)), all = T.filter(w => H.has(w)).length / T.length;
     return main.length && main.some(w => !H.has(w)) ? Math.min(all, .5) : all;
   }));
+}
+/* Saying one word: a score from 0 to 100.
+   The browser's speech recognition gives up to 4 guesses of what it heard. The word as the first guess = 100,
+   as a later guess = less. A different word gets partial credit by how many letters are the same (bat for bag).
+   This checks that the word was understood, not the accent: it is not a full pronunciation test. */
+function editDist(a, b) {
+  const d = Array.from({ length: a.length + 1 }, (_, i) => [i, ...Array(b.length).fill(0)]);
+  for (let j = 1; j <= b.length; j++) d[0][j] = j;
+  for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++)
+    d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+  return d[a.length][b.length];
+}
+function wordScore(target, heard) {
+  const t = target.toLowerCase(), RANK = [100, 85, 75, 65];
+  let best = 0, said = '';
+  heard.forEach((hd, i) => {
+    const ws = enWords(hd);
+    if (ws.includes(t)) { if (RANK[i] > best) { best = RANK[i] || 60; said = t; } return; }
+    for (const w of ws) {   // the closest word in this guess: up to 60 points
+      const sc = Math.round(60 * Math.max(0, 1 - editDist(t, w) / Math.max(t.length, w.length)));
+      if (sc > best) { best = sc; said = w; }
+    }
+  });
+  if (!said && heard.length) said = enWords(heard[0]).join(' ');
+  return { score: best, said };
+}
+const scoreStars = sc => sc >= 90 ? 3 : sc >= 70 ? 2 : sc >= 45 ? 1 : 0;
+// "now read it out loud": the child says the word and gets a score. Best score per word is kept (synced).
+function sayWordBox(word) {
+  if (!Mic.asrOn()) return speakBox(word);   // no speech recognition here: record and compare instead
+  let tries = 0, top = 0;
+  const msg = h('p', { class: 'speak-msg' }, g('לחץ על 🎤 ותקרא את המילה בקול.', 'לחצי על 🎤 ותקראי את המילה בקול.'));
+  const scoreEl = h('div', { class: 'say-score hidden', 'aria-live': 'polite' });
+  const model = h('button', { class: 'btn small secondary', type: 'button', onclick: () => Speech.en(word, .7) }, '🔊 איך אומרים');
+  const mic = h('button', { class: 'btn small speak-btn', type: 'button' }, '🎤 ' + g('עכשיו אתה', 'עכשיו את'));
+  mic.addEventListener('click', async () => {
+    mic.disabled = true; mic.textContent = '👂 מקשיב...';
+    const heard = await Mic.hear(5000);
+    mic.disabled = false; mic.textContent = '🎤 עוד פעם';
+    if (!heard.length) {
+      msg.textContent = Mic.err === 'network' ? '🎤 הבדיקה צריכה אינטרנט. אפשר לנסות שוב כשיש חיבור.'
+        : Mic.err === 'not-allowed' || Mic.err === 'service-not-allowed' ? '🎤 אין הרשאה למיקרופון. אפשר לאשר אותה בהגדרות הדפדפן.'
+        : 'לא שמעתי כלום. ' + g('נסה', 'נסי') + ' לדבר קרוב יותר לטלפון 🙂';
+      return;
+    }
+    tries++; markSpoken();
+    const { score, said } = wordScore(word, heard), st = scoreStars(score);
+    top = Math.max(top, score);
+    const best = store.get('says', {}); if (!(best[word] >= score)) { best[word] = score; store.set('says', best); }
+    scoreEl.replaceChildren(h('b', null, `${score}`), h('small', null, '/100'), h('span', { class: 'say-stars' }, '⭐'.repeat(st) + '☆'.repeat(3 - st)));
+    scoreEl.classList.remove('hidden'); pop(scoreEl);
+    msg.replaceChildren(...(score >= 90 ? ['👏 מצוין! ' + g('אמרת', 'אמרת') + ' בדיוק ', en(fmt(word))]
+      : score >= 70 ? ['👍 יפה! שמעתי ', en(fmt(said)), '. ' + g('נסה', 'נסי') + ' עוד פעם, ברור יותר, בשביל 3 כוכבים.']
+      : ['שמעתי ', en(fmt(said || '?')), '. ' + g('תקשיב', 'תקשיבי') + ' לאיך אומרים, ' + g('ונסה', 'ונסי') + ' שוב לאט 🙂']));
+    if (score >= 90) burst(scoreEl, 12); else if (score < 70 && tries === 1) Speech.en(word, .7);
+  });
+  return h('div', { class: 'speak say-word' }, h('div', { class: 'speak-row' }, mic, model), scoreEl, msg);
 }
 function markSpoken() {
   const k = dayKey(); state.spoken[k] = (state.spoken[k] || 0) + 1;
@@ -2259,7 +2326,7 @@ function timerSettings() {
 /* Version update. The build writes the version into the game and into version.json on the site.
    "Check" asks the site for version.json; "update" clears the offline copy and loads the new one.
    Progress lives in localStorage, so updating never touches it. */
-const APP_VERSION = '898043e7', APP_BUILT = '19.11.2026 17:22';
+const APP_VERSION = 'd748697b', APP_BUILT = '26.11.2026 14:32';
 const SITE = 'https://uriz1991.github.io/english-letters-game/';
 function updateBox() {
   const fromFile = location.protocol === 'file:';
@@ -2729,11 +2796,11 @@ function speakSettings() {
   if (!Mic.ok && !Mic.SR) { box.append(h('p', { style: 'margin:6px 0 0' }, 'בדפדפן הזה אין גישה למיקרופון, אז שלבי הדיבור מוצגים בלי הקלטה.')); return box; }
   box.append(h('p', { style: 'margin:6px 0 0;font-size:14px' }, 'בשלבי הדיבור הילד מקליט את עצמו ושומע את ההקלטה ליד הקול של המשחק. ההקלטה נשארת רק בזיכרון של הטלפון, לא נשמרת ולא נשלחת לשום מקום.'));
   if (Mic.SR) {
-    const on = RAW.get('asr', false) === true;
+    const on = RAW.get('asr', true) === true;
     const cb = h('input', { type: 'checkbox', id: 'asrCb' }); cb.checked = on;
     cb.addEventListener('change', () => { RAW.set('asr', cb.checked); toast(cb.checked ? 'בדיקת ההגייה האוטומטית הופעלה בטלפון הזה.' : 'בדיקת ההגייה האוטומטית כבויה. הקול לא נשלח לשום מקום.'); });
     box.append(h('label', { for: 'asrCb', class: 'check-row' }, cb, ' בדיקת הגייה אוטומטית'),
-      h('p', { style: 'margin:4px 0 0;font-size:13px' }, 'כבוי כברירת מחדל. כשמפעילים, הקול של הילד נשלח לשירות זיהוי הדיבור של הדפדפן (בכרום: השרתים של גוגל) כדי לבדוק מה נאמר, ובמקום הקלטה המשחק אומר מה הוא שמע. הבדיקה סלחנית ולא משפיעה על הנקודות. ההגדרה נשמרת רק בטלפון הזה.'));
+      h('p', { style: 'margin:4px 0 0;font-size:13px' }, 'פועל כברירת מחדל, ואפשר לכבות. כשהוא פועל, הקול של הילד נשלח לשירות זיהוי הדיבור של הדפדפן (בכרום: השרתים של גוגל) כדי לבדוק מה נאמר, ובמקום הקלטה המשחק אומר מה הוא שמע. הבדיקה סלחנית ולא משפיעה על הנקודות. ההגדרה נשמרת רק בטלפון הזה.'));
   }
   return box;
 }
@@ -3940,6 +4007,7 @@ function StageRead(res) {
           Mastery.rec('W:' + item.w, firstTry);
           msg.innerHTML = ''; msg.append(g('קראת', 'קראת') + ': ', en(fmt(item.w)), ` = ${item.he} 🎉`);
           const t = tipEl(item.tip); if (t) { extra.append(t); enter(t); }
+          const sw = sayWordBox(item.w); if (sw) { extra.append(sw); enter(sw); }
           nextBtn.classList.remove('hidden');
           Speech.en(item.w, .7);
           saveAt(round + 1 < ROUNDS ? round + 1 : round);
@@ -4910,7 +4978,12 @@ function openChest(i) {
    Reaching the last card passes the station (1 star, so lessons do not count like practice on the leaderboard). */
 function lessonCards(s) {
   if (s.phase === 1 && s.words) return wordsLesson(s);
-  if (s.phase === 1) return s.letters.map(L => letterLesson(findLetter(L), caseOf(s)));
+  if (s.phase === 1) {
+    const cards = s.letters.map(L => letterLesson(findLetter(L), caseOf(s)));
+    // capitals: every vowel letter also gets a card that compares it to the Hebrew niqqud (A = patach/kamatz...)
+    if (caseOf(s) !== 'lower') s.letters.filter(L => L in VOWEL_NIQQUD).forEach(L => { if (L === 'A') cards.push(noNiqqudCard()); cards.push(vowelCard(L)); });
+    return cards;
+  }
   return [];
 }
 // from letters to a word: a short opening, then three short words made only of letters the child knows
@@ -4943,6 +5016,51 @@ function wordsLesson(s) {
     };
   };
   return [open, ...picks.map(card)];
+}
+/* The 5 vowel letters, compared to the Hebrew niqqud the child already knows.
+   B is the example consonant: it is learned first and comes back in every level (BA = בַּ). */
+const VOWEL_NIQQUD = {
+  A: { names: 'פתח או קמץ', marks: ['בַּ', 'בָּ'], snd: 'אַ', ex: [['apple', '🍎', 'תפוח'], ['bag', '🎒', 'תיק']] },
+  E: { names: 'סגול או צירה', marks: ['בֶּ', 'בֵּ'], snd: 'אֶ', ex: [['egg', '🥚', 'ביצה'], ['bed', '🛏️', 'מיטה']] },
+  I: { names: 'חיריק', marks: ['בִּ'], snd: 'אִ', ex: [['ink', '🖋️', 'דיו'], ['pig', '🐷', 'חזיר']] },
+  O: { names: 'חולם', marks: ['בּוֹ'], snd: 'אוֹ', ex: [['octopus', '🐙', 'תמנון'], ['dog', '🐶', 'כלב']] },
+  // U is honest: in most short words (up, sun, bus) it sounds like patach, only sometimes like shuruk (put)
+  U: { names: 'פתח, ולפעמים שורוק', marks: ['בַּ', 'בּוּ'], snd: 'אַ', ex: [['up', '⬆️', 'למעלה'], ['sun', '☀️', 'שמש']], note: 'במילה put היא נשמעת אוּ, כמו שורוק.' },
+};
+// once, before the first vowel: in English the niqqud is written as letters
+function noNiqqudCard() {
+  return {
+    say: () => Speech.en('A, E, I, O, U.', .6),
+    body: () => [
+      h('div', { class: 'intro-emoji' }, '🔤'),
+      h('h2', null, 'באנגלית אין ניקוד'),
+      h('p', { class: 'prompt' }, 'בעברית התנועה היא ניקוד מתחת לאות, למשל ', h('span', { class: 'vw-he in' }, 'בַּ'), '.'),
+      h('p', { class: 'prompt' }, 'באנגלית אין ניקוד. במקומו יש 5 אותיות מיוחדות, שנקראות תנועות:'),
+      h('div', { class: 'wl-letters en', dir: 'ltr' }, Object.keys(VOWEL_NIQQUD).map(L => h('span', { class: 'wl-tile' + (L === 'A' ? '' : ' vw-later') }, L))),
+      h('p', { class: 'sub' }, 'היום מכירים את A. את השאר נכיר בהמשך הדרך.'),
+    ],
+  };
+}
+// one vowel: which niqqud it is like, and B + vowel = a Hebrew syllable
+function vowelCard(L) {
+  const v = VOWEL_NIQQUD[L];
+  return {
+    say: () => Speech.en(`${L}. ${v.ex.map(e => e[0]).join('. ')}.`, .7),
+    body: () => [
+      h('h2', null, ...bi(`${L} היא תנועה, כמו ניקוד`)),
+      h('p', { class: 'prompt' }, ...bi(`${L} נשמעת כמו ${v.names}: `), h('span', { class: 'ls-snd' }, v.snd)),
+      h('div', { class: 'vw-eq', dir: 'ltr' },
+        h('span', { class: 'wl-tile en' }, 'B'), h('span', { class: 'vw-op' }, '+'), h('span', { class: 'wl-tile en' }, L),
+        h('span', { class: 'vw-op' }, '='), h('span', { class: 'wl-tile en' }, 'B' + L)),
+      h('div', { class: 'wl-arrow', 'aria-hidden': 'true' }, '⬇'),
+      h('div', { class: 'vw-he-row', dir: 'rtl' }, v.marks.map(m => h('span', { class: 'vw-he' }, m))),
+      h('p', { class: 'sub' }, ...bi(`B${L} נקראת כמו ${v.marks.join(' או ')}`)),
+      v.note ? h('p', { class: 'hint blue' }, ...bi(v.note)) : null,
+      h('div', { class: 'ls-words' }, v.ex.map(([w, e, he]) => h('button', { class: 'ls-word', type: 'button', onclick: ev => { pop(ev.currentTarget); Speech.en(w, .7); } },
+        h('span', { class: 'emoji' }, e), h('span', { class: 'en w' }, w.toUpperCase()), h('span', { class: 'he' }, he)))),
+      h('p', { class: 'sub' }, g('לחץ על התמונות כדי לשמוע את התנועה במילה', 'לחצי על התמונות כדי לשמוע את התנועה במילה')),
+    ],
+  };
 }
 // one letter, its sound in Hebrew, and its two picture words (tap to hear).
 // capitals: only the capital. small letters: the capital the child already knows, and its small letter
