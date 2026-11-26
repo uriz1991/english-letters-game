@@ -421,6 +421,9 @@ canvas.trace{background:#fff;border-radius:20px;box-shadow:0 4px 0 var(--line);t
 .say-score b{font-size:44px;color:var(--green,#1f9d55);line-height:1}
 .say-score small{font-size:16px;color:var(--muted)}
 .say-stars{font-size:26px;margin-inline-start:10px;letter-spacing:2px}
+.say-target{display:flex;align-items:center;justify-content:center;gap:10px;margin:0 0 8px;font-size:17px;font-weight:700}
+.say-target .w{font-size:28px;font-weight:800;direction:ltr}
+.say-target .emoji{font-size:30px}
 .vw-eq{display:flex;justify-content:center;align-items:center;gap:8px;margin:10px 0 2px}
 .vw-op{font-size:30px;font-weight:800;color:var(--muted)}
 .vw-he-row{display:flex;justify-content:center;gap:18px}
@@ -1098,7 +1101,7 @@ Speech.init();
 /* =========================================================
    Speaking: the child says it out loud.
    Recording: stays in this phone's memory only, is never saved or sent, and is gone when the screen changes.
-   Automatic checking (speech recognition) is off unless a parent turns it on, because the browser sends
+   Automatic checking (speech recognition) is on by default and a parent can turn it off. The browser sends
    the voice to its own servers (in Chrome: Google) to turn it into text.
    ========================================================= */
 const Mic = {
@@ -1129,6 +1132,8 @@ const Mic = {
   // speech recognition: resolves with what the browser heard (a few guesses), or [] and Mic.err
   hear(maxMs = 7000) {
     this.release();
+    // the game's own voice must not be heard as the child's answer
+    if (Speech.ok) try { speechSynthesis.cancel(); } catch (e) {}
     return new Promise(res => {
       this.err = null;
       let alts = [], r;
@@ -1194,8 +1199,14 @@ function wordScore(target, heard) {
 }
 const scoreStars = sc => sc >= 90 ? 3 : sc >= 70 ? 2 : sc >= 45 ? 1 : 0;
 // "now read it out loud": the child says the word and gets a score. Best score per word is kept (synced).
-function sayWordBox(word) {
-  if (!Mic.asrOn()) return speakBox(word);   // no speech recognition here: record and compare instead
+// opts.show: write the word to say (and its picture), for screens that show more than one word
+function sayWordBox(word, opts = {}) {
+  const target = opts.show ? h('div', { class: 'say-target' }, '🎤 ' + g('תגיד', 'תגידי') + ':', opts.emoji ? h('span', { class: 'emoji' }, opts.emoji) : null, h('span', { class: 'en w' }, opts.show)) : null;
+  if (!Mic.asrOn()) {   // no speech recognition here: record and compare instead
+    const box = speakBox(word);
+    if (box && target) box.prepend(target);
+    return box;
+  }
   let tries = 0, top = 0;
   const msg = h('p', { class: 'speak-msg' }, g('לחץ על 🎤 ותקרא את המילה בקול.', 'לחצי על 🎤 ותקראי את המילה בקול.'));
   const scoreEl = h('div', { class: 'say-score hidden', 'aria-live': 'polite' });
@@ -1225,7 +1236,7 @@ function sayWordBox(word) {
       : ['שמעתי ', en(fmt(said || '?')), '. ' + g('תקשיב', 'תקשיבי') + ' לאיך אומרים, ' + g('ונסה', 'ונסי') + ' שוב לאט 🙂']));
     if (score >= 90) burst(scoreEl, 12); else if (score < 70 && tries === 1) Speech.en(word, .7);
   });
-  return h('div', { class: 'speak say-word' }, h('div', { class: 'speak-row' }, mic, model), scoreEl, msg);
+  return h('div', { class: 'speak say-word' }, target, h('div', { class: 'speak-row' }, mic, model), scoreEl, msg);
 }
 function markSpoken() {
   const k = dayKey(); state.spoken[k] = (state.spoken[k] || 0) + 1;
@@ -2386,7 +2397,7 @@ function timerSettings() {
 /* Version update. The build writes the version into the game and into version.json on the site.
    "Check" asks the site for version.json; "update" clears the offline copy and loads the new one.
    Progress lives in localStorage, so updating never touches it. */
-const APP_VERSION = 'eb543cc9', APP_BUILT = '26.11.2026 15:02';
+const APP_VERSION = 'b1d20ab4', APP_BUILT = '26.11.2026 20:52';
 const SITE = 'https://uriz1991.github.io/english-letters-game/';
 function updateBox() {
   const fromFile = location.protocol === 'file:';
@@ -3207,6 +3218,8 @@ function StageListen(res) {
           info.innerHTML = '';
           info.append('האות ', en(show(item.L)), ' נשמעת כמו ', h('b', null, item.snd), ` · ${kw.he}`);
           info.classList.remove('hidden'); nextBtn.classList.remove('hidden');
+          // now say the word out loud (with a score); it does not hold up the next round
+          const sw = sayWordBox(kw.w, { show: shown, emoji: kw.e }); if (sw) { info.after(sw); enter(sw); }
           msg.textContent = 'נכון! 🎉';
           pop(reveal);
           Speech.en(kw.w, .7);
@@ -5072,6 +5085,7 @@ function wordsLesson(s) {
           h('span', { class: 'en w' }, W), h('span', { class: 'he' }, w.he))),
         h('p', { class: 'prompt' }, ...bi(`האותיות ${letters.join(' ')} יחד הן המילה ${W}`)),
         h('p', { class: 'sub' }, g('לחץ על כל אות, ואחר כך על המילה', 'לחצי על כל אות, ואחר כך על המילה')),
+        sayWordBox(w.w, { show: W, emoji: w.e }),
       ],
     };
   };
@@ -5140,6 +5154,8 @@ function letterLesson(x, cs = 'upper') {
       h('div', { class: 'ls-words' }, x.kws.map(k => h('button', { class: 'ls-word', type: 'button', onclick: e => { pop(e.currentTarget); Speech.en(k.w, .7); } },
         h('span', { class: 'emoji' }, k.e), h('span', { class: 'en w' }, ...[].concat(word(k.w))), h('span', { class: 'he' }, k.he)))),
       h('p', { class: 'sub' }, g('לחץ על התמונות כדי לשמוע', 'לחצי על התמונות כדי לשמוע')),
+      // say it out loud: the first picture word (picture words are recognised far better than a bare letter name)
+      sayWordBox(x.kws[0].w, { show: low ? x.kws[0].w : x.kws[0].w.toUpperCase(), emoji: x.kws[0].e }),
     ],
   };
 }
