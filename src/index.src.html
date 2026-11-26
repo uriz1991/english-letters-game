@@ -80,6 +80,10 @@ img.avw{width:1.3em;height:1.3em;border-radius:24%;vertical-align:middle;display
 
 .shop-item b{font-size:13px}
 .shop-item small{font-size:13px;font-weight:800;color:#B7791F}
+.shop-item{position:relative}
+.shop-item .rar{position:absolute;top:6px;inset-inline-start:6px;font-style:normal;font-size:11px;font-weight:800;padding:2px 7px;border-radius:999px;background:#FFF4D6;color:#9A6A12}
+.shop-item .rar.r2{background:#E7E0FF;color:#5B3DB8}
+.shop-item .rar.r3{background:linear-gradient(90deg,#FFE58A,#F5B93A);color:#6B4300}
 .shop-item.own small{color:var(--blue-dark)}
 .shop-item.on{box-shadow:0 0 0 3px var(--green),0 4px 0 var(--line)}.shop-item.on small{color:var(--green-dark)}
 .shop-item.far img{filter:grayscale(.6);opacity:.65}
@@ -1199,10 +1203,13 @@ function sayWordBox(word) {
     tries++; markSpoken();
     const { score, said } = wordScore(word, heard), st = scoreStars(score);
     top = Math.max(top, score);
-    const best = store.get('says', {}); if (!(best[word] >= score)) { best[word] = score; store.set('says', best); }
+    const best = store.get('says', {}), was = best[word] || 0;
+    if (!(was >= score)) { best[word] = score; store.set('says', best); }
+    const bonus = score >= 90 && was < 90;   // a bonus star the first time a word is read this well
+    if (bonus) { state.stars += 1; store.set('stars', state.stars); renderStars(); pop($('#stars')); }
     scoreEl.replaceChildren(h('b', null, `${score}`), h('small', null, '/100'), h('span', { class: 'say-stars' }, '⭐'.repeat(st) + '☆'.repeat(3 - st)));
     scoreEl.classList.remove('hidden'); pop(scoreEl);
-    msg.replaceChildren(...(score >= 90 ? ['👏 מצוין! ' + g('אמרת', 'אמרת') + ' בדיוק ', en(fmt(word))]
+    msg.replaceChildren(...(score >= 90 ? ['👏 מצוין! ' + g('אמרת', 'אמרת') + ' בדיוק ', en(fmt(word)), bonus ? ' · ⭐ כוכב בונוס!' : '']
       : score >= 70 ? ['👍 יפה! שמעתי ', en(fmt(said)), '. ' + g('נסה', 'נסי') + ' עוד פעם, ברור יותר, בשביל 3 כוכבים.']
       : ['שמעתי ', en(fmt(said || '?')), '. ' + g('תקשיב', 'תקשיבי') + ' לאיך אומרים, ' + g('ונסה', 'ונסי') + ' שוב לאט 🙂']));
     if (score >= 90) burst(scoreEl, 12); else if (score < 70 && tries === 1) Speech.en(word, .7);
@@ -1768,22 +1775,45 @@ const ITEMS = [
   { id: 'sweater', slot: 'top', name: 'סוודר', t: 'sweater', c: '#E8B23A', c2: '#D97A9A', price: 45 },
   { id: 'overalls', slot: 'top', name: 'סרבל', t: 'overalls', price: 50 },
   { id: 'denim', slot: 'top', name: 'ג׳קט ג׳ינס', t: 'denim', price: 50 },
+  // expensive on purpose: a goal to work toward (a station gives about 6-8 coins)
+  { id: 'jerseyB', slot: 'top', name: 'חולצת כדורגל כחולה', t: 'jersey', c: '#2F6FD0', price: 150 },
+  { id: 'jerseyR', slot: 'top', name: 'חולצת כדורגל אדומה', t: 'jersey', c: '#D4473A', price: 150 },
+  { id: 'suit', slot: 'top', name: 'חליפה ועניבה', t: 'suit', c: '#2B3550', price: 400 },
+  { id: 'hero', slot: 'top', name: 'חולצת גיבור על', t: 'hero', c: '#3D5BD9', price: 600 },
+  { id: 'astro', slot: 'top', name: 'חליפת אסטרונאוט', t: 'astro', price: 900 },
+  { id: 'goldHoodie', slot: 'top', name: 'קפוצ׳ון זהב', t: 'hoodie', c: '#D8A630', price: 1500 },
+  { id: 'robe', slot: 'top', name: 'גלימת מלך', t: 'robe', price: 2000 },
   { id: 'kippah', slot: 'head', name: 'כיפה', price: 0 },
   { id: 'kippahKnit', slot: 'head', name: 'כיפה סרוגה', price: 0 },
   { id: 'flower', slot: 'head', name: 'פרח', price: 20, g: 'f' },
   { id: 'bow', slot: 'head', name: 'סרט', price: 20, g: 'f' },
   { id: 'cap', slot: 'head', name: 'כובע מצחייה', price: 30 },
   { id: 'beanie', slot: 'head', name: 'כובע צמר', price: 35 },
+  { id: 'chef', slot: 'head', name: 'כובע שף', price: 300 },
+  { id: 'phones', slot: 'head', name: 'אוזניות', price: 350 },
+  { id: 'kippahGold', slot: 'head', name: 'כיפה מוזהבת', price: 500 },
+  { id: 'wizard', slot: 'head', name: 'כובע קוסם', price: 700 },
+  { id: 'tiara', slot: 'head', name: 'נזר', price: 900, g: 'f' },
+  { id: 'gradCap', slot: 'head', name: 'כובע סיום לימודים', price: 1000 },
+  { id: 'crown', slot: 'head', name: 'כתר', price: 2500 },
   { id: 'round', slot: 'glasses', name: 'משקפיים', price: 25 },
   { id: 'sun', slot: 'glasses', name: 'משקפי שמש', price: 40 },
+  { id: 'starG', slot: 'glasses', name: 'משקפי כוכב', price: 300 },
+  { id: 'goggles', slot: 'glasses', name: 'משקפי סקי', price: 600 },
+  { id: 'goldG', slot: 'glasses', name: 'משקפי זהב', price: 1200 },
   { id: 'bgCream', slot: 'bg', name: 'שמנת', bg: '#F1ECE8', price: 0 },
   { id: 'bgMint', slot: 'bg', name: 'מנטה', bg: '#D9F2E3', price: 15 },
   { id: 'bgSky', slot: 'bg', name: 'שמיים', bg: '#D8E8FA', price: 15 },
   { id: 'bgPeach', slot: 'bg', name: 'אפרסק', bg: '#FBE0D2', price: 15 },
   { id: 'bgLilac', slot: 'bg', name: 'לילך', bg: '#E7DDFA', price: 20 },
   { id: 'bgSun', slot: 'bg', name: 'שמש', bg: '#FFEFB8', price: 20 },
+  { id: 'bgStars', slot: 'bg', name: 'שמי לילה', bg: '#26346E', p: 'stars', price: 400 },
+  { id: 'bgRainbow', slot: 'bg', name: 'קשת', bg: '#DFF1FB', p: 'rainbow', price: 700 },
+  { id: 'bgSpace', slot: 'bg', name: 'חלל', bg: '#141A3A', p: 'space', price: 1000 },
+  { id: 'bgGold', slot: 'bg', name: 'זהב', bg: '#F3D27A', p: 'gold', price: 1800 },
 ];
 const itemOf = id => ITEMS.find(x => x.id === id);
+const rarity = it => it.price >= 1500 ? '👑 אגדי' : it.price >= 600 ? '💎 נדיר' : it.price >= 150 ? '⭐ מיוחד' : '';
 const fits = (it, g) => !it.g || it.g === g;
 const cdk = (hex, k = .78) => '#' + [1, 3, 5].map(i => Math.round(parseInt(hex.slice(i, i + 2), 16) * k).toString(16).padStart(2, '0')).join('');
 const clt = (hex, k = .35) => '#' + [1, 3, 5].map(i => { const v = parseInt(hex.slice(i, i + 2), 16); return Math.round(v + (255 - v) * k).toString(16).padStart(2, '0'); }).join('');
@@ -1822,11 +1852,17 @@ function clayAvatar(o) {
     sweater: () => clay(path(SH), tc, SB) + inside(SH, `<path d="M0 166 L200 166" stroke="${top.c2 || '#D97A9A'}" stroke-width="9" opacity=".9"/>`) + neckLine(cdk(tc, .75)),
     overalls: () => clay(path(SH), '#E8743B', SB) + clay(path('M64 162 L136 162 L140 200 L60 200 Z'), '#3E6FB0', [60, 162, 80, 38]) + '<path d="M72 144 L70 170 M128 144 L130 170" stroke="#3E6FB0" stroke-width="8" stroke-linecap="round"/><circle cx="72" cy="168" r="3" fill="#E8C35A"/><circle cx="128" cy="168" r="3" fill="#E8C35A"/>',
     denim: () => clay(path(SH), '#4F79AE', SB) + clay(path('M86 142 L114 142 L118 200 L82 200 Z'), '#F3EFE8', [82, 142, 36, 58]) + '<path d="M86 142 L74 176 L82 200 M114 142 L126 176 L118 200" stroke="#3B5F8E" stroke-width="3" fill="none"/>',
+    jersey: () => clay(path(SH), tc, SB) + inside(SH, `<path d="M30 150 L30 200 M170 150 L170 200" stroke="#fff" stroke-width="7" opacity=".9"/>`) + neckLine('#fff') + `<text x="100" y="171" text-anchor="middle" font-family="Arial,sans-serif" font-weight="900" font-size="17" fill="#fff">10</text>`,
+    suit: () => clay(path(SH), tc, SB) + clay(path('M88 142 L112 142 L108 200 L92 200 Z'), '#F6F4EF', [88, 142, 24, 58]) + `<path d="M88 142 L76 170 L92 200 M112 142 L124 170 L108 200" stroke="${cdk(tc, .6)}" stroke-width="3" fill="none"/><path d="M100 146 L94 152 L100 190 L106 152 Z" fill="#C8333A"/><rect x="95" y="144" width="10" height="7" rx="2" fill="#A8262D"/>`,
+    hero: () => `<path d="M40 200 L58 142 L142 142 L160 200 Z" fill="#C8333A"/>` + clay(path(SH), tc, SB) + neckLine(cdk(tc, .75)) + `<path d="M100 151 L103.5 159 L112 159 L105 164.5 L108 173 L100 168 L92 173 L95 164.5 L88 159 L96.5 159 Z" fill="#F5C842" stroke="#C8333A" stroke-width="1.8"/>`,
+    astro: () => clay(path(SH), '#F1F2F5', SB) + clay(path('M70 140 Q100 162 130 140 L132 148 Q100 172 68 148 Z'), '#B9C0CC', [68, 140, 64, 32]) + `<rect x="112" y="166" width="22" height="16" rx="3" fill="#2F6FD0"/><rect x="116" y="170" width="6" height="4" fill="#fff"/><circle cx="80" cy="176" r="6" fill="#D4473A"/>`,
+    robe: () => clay(path(SH), '#B3263A', SB) + inside(SH, `<path d="M92 140 L92 200 M108 140 L108 200" stroke="#FBF8F1" stroke-width="14"/>${[150, 166, 182, 196].map(y => `<circle cx="92" cy="${y}" r="2.2" fill="#222"/><circle cx="108" cy="${y + 7}" r="2.2" fill="#222"/>`).join('')}`) + `<path d="M58 146 Q100 168 142 146" stroke="#F5C842" stroke-width="5" fill="none"/>`,
   };
   out.push((TOP[top.t] || TOP.tee)());
   out.push(clay(path('M84 112 L116 112 L118 150 Q100 158 82 150 Z'), skin, [82, 112, 36, 46], { lo: .3 }));
   out.push(`<path d="M84 116 Q100 134 116 116 L116 128 Q100 142 84 128 Z" fill="${cdk(skin, .7)}" opacity=".35" filter="url(#s)"/>`);
   if (top.t === 'hoodie') out.push(clay(path('M66 140 Q72 124 84 122 Q100 150 116 122 Q128 124 134 140 Q120 160 100 160 Q80 160 66 140 Z'), cdk(tc, .9), [66, 122, 68, 38]) + '<path d="M94 158 L93 178 M106 158 L107 178" stroke="#F3EFE8" stroke-width="2.4" stroke-linecap="round"/>');
+  if (top.c === '#D8A630') out.push('<g fill="#FFF6C9">' + [[60, 176], [140, 182], [124, 160]].map(([x, y]) => `<path d="M${x} ${y - 6} L${x + 2} ${y - 2} L${x + 6} ${y} L${x + 2} ${y + 2} L${x} ${y + 6} L${x - 2} ${y + 2} L${x - 6} ${y} L${x - 2} ${y - 2} Z"/>`).join('') + '</g>');
   if (top.t === 'polo') out.push(clay(path('M80 138 L100 152 L90 162 L74 146 Z'), clt(tc, .1), [74, 138, 26, 24]) + clay(path('M120 138 L100 152 L110 162 L126 146 Z'), clt(tc, .1), [100, 138, 26, 24]) + '<circle cx="100" cy="166" r="2" fill="#fff"/><circle cx="100" cy="176" r="2" fill="#fff"/>');
   out.push(clay(ell(58, 92, 8, 11), skin, [50, 81, 16, 22], { lo: .4 }), clay(ell(142, 92, 8, 11), skin, [134, 81, 16, 22], { lo: .4 }));
   out.push(clay(ell(100, 84, 43, 47), skin, [57, 37, 86, 94], { lx: .35, ly: .3, do: .45 }));
@@ -1852,16 +1888,39 @@ function clayAvatar(o) {
     beanie: () => clay(path('M56 74 Q54 24 100 22 Q146 24 144 74 Z'), '#E59A3A', [54, 22, 92, 52]) + clay(path('M54 66 Q100 56 146 66 L146 78 Q100 68 54 78 Z'), '#CF8429', [54, 56, 92, 22]),
     flower: () => `<g transform="translate(70 46)">${[0, 72, 144, 216, 288].map(a => `<ellipse cx="0" cy="-7" rx="5" ry="7" fill="#FFF3D6" transform="rotate(${a})"/>`).join('')}<circle r="4.5" fill="#F2B632"/></g>`,
     bow: () => '<g transform="translate(132 44) rotate(16)"><path d="M0 0 L-16 -10 Q-20 0 -16 10 Z M0 0 L16 -10 Q20 0 16 10 Z" fill="#E86A8E"/><circle r="4.5" fill="#CF4F75"/></g>',
+    chef: () => clay(path('M62 56 L138 56 L136 70 L64 70 Z'), '#F6F6F4', [62, 56, 76, 14], { lo: .3 }) + clay(path('M64 58 Q52 30 76 26 Q84 8 100 14 Q116 8 124 26 Q148 30 136 58 Z'), '#FFFFFF', [52, 8, 96, 50], { lo: .2, do: .35 }),
+    phones: () => '<path d="M58 84 Q56 30 100 28 Q144 30 142 84" stroke="#2B2B33" stroke-width="7" fill="none"/>' + clay(ell(56, 92, 11, 15), '#E8473A', [45, 77, 22, 30]) + clay(ell(144, 92, 11, 15), '#E8473A', [133, 77, 22, 30]),
+    kippahGold: () => clay(path('M70 44 Q100 16 130 44 Q100 36 70 44 Z'), '#D8A630', [70, 18, 60, 26], { lo: .6 }) + '<path d="M76 41 Q100 22 124 41" stroke="#FFF2B3" stroke-width="2" fill="none"/>',
+    wizard: () => clay(path('M58 62 Q100 50 142 62 L104 -6 Q98 -10 94 -4 Z'), '#4B3A9C', [58, -8, 84, 70]) + clay(path('M52 60 Q100 46 148 60 Q152 68 146 72 Q100 60 54 72 Q48 68 52 60 Z'), '#3B2D80', [48, 46, 104, 26]) + '<g fill="#F5C842"><circle cx="92" cy="34" r="3"/><circle cx="110" cy="20" r="2.4"/><circle cx="104" cy="46" r="2"/></g>',
+    tiara: () => '<path d="M70 50 L78 34 L86 46 L100 26 L114 46 L122 34 L130 50 Q100 42 70 50 Z" fill="#E8C35A" stroke="#C99A2E" stroke-width="1.5"/><circle cx="100" cy="36" r="4" fill="#E86A8E"/><circle cx="80" cy="42" r="2.4" fill="#7CC8F2"/><circle cx="120" cy="42" r="2.4" fill="#7CC8F2"/>',
+    gradCap: () => clay(path('M64 60 Q64 40 100 38 Q136 40 136 60 Q100 52 64 60 Z'), '#22242E', [64, 38, 72, 22]) + '<path d="M40 38 L100 20 L160 38 L100 56 Z" fill="#2C2F3B"/><path d="M100 38 L150 46 L150 66" stroke="#F5C842" stroke-width="2.5" fill="none"/><circle cx="150" cy="68" r="4" fill="#F5C842"/>',
+    crown: () => clay(path('M62 58 L66 22 L82 40 L100 14 L118 40 L134 22 L138 58 Q100 50 62 58 Z'), '#F2C23A', [62, 14, 76, 44], { lo: .9 }) + '<circle cx="100" cy="44" r="5" fill="#D93A4E"/><circle cx="78" cy="48" r="3.5" fill="#3A7BD9"/><circle cx="122" cy="48" r="3.5" fill="#3AB37A"/><circle cx="66" cy="22" r="3" fill="#FFF2B3"/><circle cx="100" cy="14" r="3" fill="#FFF2B3"/><circle cx="134" cy="22" r="3" fill="#FFF2B3"/>',
   };
   if (o.head && HEAD[o.head]) out.push(HEAD[o.head]());
-  if (o.glasses) out.push(`<g fill="none" stroke="${o.glasses === 'sun' ? '#2B2B2B' : '#C26A3A'}" stroke-width="2.6"><circle cx="84" cy="90" r="12"/><circle cx="116" cy="90" r="12"/><path d="M96 89 Q100 86 104 89 M72 88 L60 86 M128 88 L140 86"/></g>` + (o.glasses === 'sun' ? '<circle cx="84" cy="90" r="11" fill="#E0892E" opacity=".75"/><circle cx="116" cy="90" r="11" fill="#E0892E" opacity=".75"/>' : ''));
-  return `<svg viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg"><defs>${defs.join('')}</defs><rect width="200" height="200" rx="28" fill="${o.bg || '#F1ECE8'}"/><g transform="translate(-17 -4) scale(1.17)">${out.join('')}</g></svg>`;
+  const frames = (col, w = 2.6) => `<g fill="none" stroke="${col}" stroke-width="${w}"><circle cx="84" cy="90" r="12"/><circle cx="116" cy="90" r="12"/><path d="M96 89 Q100 86 104 89 M72 88 L60 86 M128 88 L140 86"/></g>`;
+  const star = (cx, cy, r) => { const pts = [...Array(10)].map((_, i) => { const a = -Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? r * .45 : r; return `${(cx + Math.cos(a) * rr).toFixed(1)},${(cy + Math.sin(a) * rr).toFixed(1)}`; }); return `<polygon points="${pts.join(' ')}"/>`; };
+  const GLASSES = {
+    round: () => frames('#C26A3A'),
+    sun: () => frames('#2B2B2B') + '<circle cx="84" cy="90" r="11" fill="#E0892E" opacity=".75"/><circle cx="116" cy="90" r="11" fill="#E0892E" opacity=".75"/>',
+    starG: () => `<g fill="#F5C842" fill-opacity=".55" stroke="#E86A8E" stroke-width="2.4">${star(84, 90, 15)}${star(116, 90, 15)}</g><path d="M97 89 Q100 86 103 89" stroke="#E86A8E" stroke-width="2.4" fill="none"/>`,
+    goggles: () => '<path d="M58 88 L142 88" stroke="#2B2B33" stroke-width="7"/><rect x="66" y="78" width="68" height="24" rx="12" fill="#3AA0D9" opacity=".85" stroke="#F1F2F5" stroke-width="3"/><path d="M76 84 L92 84" stroke="#fff" stroke-width="3" opacity=".7"/>',
+    goldG: () => frames('#E3B23C', 3.2) + '<circle cx="84" cy="90" r="11" fill="#FFF2B3" opacity=".25"/><circle cx="116" cy="90" r="11" fill="#FFF2B3" opacity=".25"/>',
+  };
+  if (o.glasses && GLASSES[o.glasses]) out.push(GLASSES[o.glasses]());
+  const BGP = {
+    stars: () => '<g fill="#FFF6C9">' + [[24, 30, 2.4], [60, 18, 1.6], [170, 26, 2.6], [150, 60, 1.6], [30, 90, 1.8], [178, 110, 2], [16, 150, 1.6], [186, 170, 2.4]].map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}"/>`).join('') + '</g><circle cx="168" cy="30" r="12" fill="#FFF3C4"/><circle cx="174" cy="26" r="11" fill="#26346E"/>',
+    rainbow: () => '<g fill="none" stroke-width="9" opacity=".9">' + ['#E8473A', '#F2A03A', '#F5D44A', '#4EB36B', '#3A8BD9', '#7A5AD0'].map((c, i) => `<path d="M-10 200 A110 110 0 0 1 210 200" stroke="${c}" transform="translate(${i * 9} ${i * 9}) scale(${1 - i * .09})"/>`).join('') + '</g>',
+    space: () => '<g fill="#fff">' + [[20, 24], [50, 60], [180, 20], [160, 90], [26, 120], [184, 140], [40, 180], [120, 12]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="1.6"/>`).join('') + '</g><circle cx="34" cy="40" r="14" fill="#E8743B"/><ellipse cx="34" cy="40" rx="24" ry="5" fill="none" stroke="#F5D44A" stroke-width="2.4" transform="rotate(-18 34 40)"/>',
+    gold: () => '<g fill="#FFF6C9" opacity=".9">' + [[26, 30], [176, 36], [20, 160], [182, 168], [100, 12]].map(([x, y]) => `<path d="M${x} ${y - 8} L${x + 2.5} ${y - 2.5} L${x + 8} ${y} L${x + 2.5} ${y + 2.5} L${x} ${y + 8} L${x - 2.5} ${y + 2.5} L${x - 8} ${y} L${x - 2.5} ${y - 2.5} Z"/>`).join('') + '</g>',
+  };
+  if (o.bgp) defs.push('<clipPath id="bgc"><rect width="200" height="200" rx="28"/></clipPath>');
+  return `<svg viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg"><defs>${defs.join('')}</defs><rect width="200" height="200" rx="28" fill="${o.bg || '#F1ECE8'}"/>${o.bgp && BGP[o.bgp] ? `<g clip-path="url(#bgc)">${BGP[o.bgp]()}</g>` : ''}<g transform="translate(-17 -4) scale(1.17)">${out.join('')}</g></svg>`;
 }
 // one cached image per look + clothes
 const AV_CACHE = new Map();
 function avatarSrc(look, wear) {
   const top = itemOf(wear.top) || itemOf('teeO'), o = { ...look, top: { t: top.t, c: top.c, c2: top.c2 },
-    head: wear.head && itemOf(wear.head) && fits(itemOf(wear.head), look.g) ? wear.head : null, glasses: wear.glasses && itemOf(wear.glasses) ? wear.glasses : null, bg: (itemOf(wear.bg) || itemOf('bgCream')).bg };
+    head: wear.head && itemOf(wear.head) && fits(itemOf(wear.head), look.g) ? wear.head : null, glasses: wear.glasses && itemOf(wear.glasses) ? wear.glasses : null, bg: (itemOf(wear.bg) || itemOf('bgCream')).bg, bgp: (itemOf(wear.bg) || {}).p || null };
   const key = JSON.stringify(o);
   if (!AV_CACHE.has(key)) AV_CACHE.set(key, 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(clayAvatar(o)));
   return AV_CACHE.get(key);
@@ -1924,6 +1983,7 @@ function ShopScreen(tab) {
     return h('button', { class: 'shop-item' + (owned ? ' own' : '') + (on ? ' on' : '') + (!owned && coins < it.price ? ' far' : ''), type: 'button',
       'aria-label': `${it.name}${on ? ', עליך עכשיו' : owned ? (it.price ? ', שלך' : ', חינם') : `, ${it.price} מטבעות`}`, 'data-item': it.id,
       onclick: () => owned ? (Shop.wear(it), ShopScreen()) : buyAsk(it) },
+      rarity(it) ? h('i', { class: 'rar r' + (it.price >= 1500 ? 3 : it.price >= 600 ? 2 : 1) }, rarity(it)) : null,
       avatarEl(PID, tryOn), h('b', null, it.name), h('small', null, on ? '✅ עליי' : owned ? (it.price ? 'ללבוש' : 'חינם') : `🪙 ${it.price}`));
   }));
   app.append(top, tabs, grid,
