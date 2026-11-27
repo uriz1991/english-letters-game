@@ -1198,17 +1198,31 @@ function wordScore(target, heard) {
   return { score: best, said };
 }
 const scoreStars = sc => sc >= 90 ? 3 : sc >= 70 ? 2 : sc >= 45 ? 1 : 0;
-// "now read it out loud": the child says the word and gets a score. Best score per word is kept (synced).
-// opts.show: write the word to say (and its picture), for screens that show more than one word
+/* Saying the word is part of the exercise, not an extra (the parent asked for this):
+   the round goes on only after a score of 90+ (SAY_PASS). After 3 tries below 90 the child may go on,
+   but the round gives no points (onDone(false)), so the station is not passed without speaking well.
+   Silence or a mic error is not a try. With no speech recognition at all (browser, permission, internet,
+   or the parent turned it off) the exercise waits until it is fixed: there is nothing to check the child with.
+   opts.show: write the word to say (and its picture). opts.onDone(passed): called once. The box also sends a
+   "saydone" event (bubbles), for screens that build the box before their own buttons (the lessons). */
+const SAY_PASS = 90, SAY_TRIES = 3;
 function sayWordBox(word, opts = {}) {
   const target = opts.show ? h('div', { class: 'say-target' }, '🎤 ' + g('תגיד', 'תגידי') + ':', opts.emoji ? h('span', { class: 'emoji' }, opts.emoji) : null, h('span', { class: 'en w' }, opts.show)) : null;
-  if (!Mic.asrOn()) {   // no speech recognition here: record and compare instead
-    const box = speakBox(word);
-    if (box && target) box.prepend(target);
+  const box = h('div', { class: 'speak say-word', 'data-gate': '1', 'data-word': word });
+  if (!Mic.asrOn()) {
+    box.classList.add('say-blocked');
+    box.append(...[target, h('p', { class: 'speak-msg' }, !Mic.SR
+      ? '🎤 בתרגיל הזה אומרים את המילה בקול, והדפדפן הזה לא יודע לבדוק דיבור. כדאי לפתוח את המשחק בדפדפן כרום.'
+      : '🎤 בתרגיל הזה אומרים את המילה בקול, אבל בדיקת הדיבור כבויה. הורה יכול להפעיל אותה באזור ההורים.')].filter(Boolean));
     return box;
   }
-  let tries = 0, top = 0;
-  const msg = h('p', { class: 'speak-msg' }, g('לחץ על 🎤 ותקרא את המילה בקול.', 'לחצי על 🎤 ותקראי את המילה בקול.'));
+  let tries = 0, done = false;
+  const finish = passed => {
+    if (done) return; done = true;
+    if (opts.onDone) opts.onDone(passed);
+    box.dispatchEvent(new CustomEvent('saydone', { bubbles: true, detail: { passed } }));
+  };
+  const msg = h('p', { class: 'speak-msg' }, g('לחץ על 🎤 ותקרא את המילה בקול. כדי להמשיך צריך 90.', 'לחצי על 🎤 ותקראי את המילה בקול. כדי להמשיך צריך 90.'));
   const scoreEl = h('div', { class: 'say-score hidden', 'aria-live': 'polite' });
   const model = h('button', { class: 'btn small secondary', type: 'button', onclick: () => Speech.en(word, .7) }, '🔊 איך אומרים');
   const mic = h('button', { class: 'btn small speak-btn', type: 'button' }, '🎤 ' + g('עכשיו אתה', 'עכשיו את'));
@@ -1218,25 +1232,34 @@ function sayWordBox(word, opts = {}) {
     mic.disabled = false; mic.textContent = '🎤 עוד פעם';
     if (!heard.length) {
       msg.textContent = Mic.err === 'network' ? '🎤 הבדיקה צריכה אינטרנט. אפשר לנסות שוב כשיש חיבור.'
-        : Mic.err === 'not-allowed' || Mic.err === 'service-not-allowed' ? '🎤 אין הרשאה למיקרופון. אפשר לאשר אותה בהגדרות הדפדפן.'
+        : Mic.err === 'not-allowed' || Mic.err === 'service-not-allowed' ? '🎤 אין הרשאה למיקרופון. אפשר לאשר אותה בהגדרות הדפדפן, ואז לנסות שוב.'
         : 'לא שמעתי כלום. ' + g('נסה', 'נסי') + ' לדבר קרוב יותר לטלפון 🙂';
       return;
     }
     tries++; markSpoken();
     const { score, said } = wordScore(word, heard), st = scoreStars(score);
-    top = Math.max(top, score);
     const best = store.get('says', {}), was = best[word] || 0;
     if (!(was >= score)) { best[word] = score; store.set('says', best); }
     const bonus = score >= 90 && was < 90;   // a bonus star the first time a word is read this well
     if (bonus) { state.stars += 1; store.set('stars', state.stars); renderStars(); pop($('#stars')); }
     scoreEl.replaceChildren(h('b', null, `${score}`), h('small', null, '/100'), h('span', { class: 'say-stars' }, '⭐'.repeat(st) + '☆'.repeat(3 - st)));
     scoreEl.classList.remove('hidden'); pop(scoreEl);
-    msg.replaceChildren(...(score >= 90 ? ['👏 מצוין! ' + g('אמרת', 'אמרת') + ' בדיוק ', en(fmt(word)), bonus ? ' · ⭐ כוכב בונוס!' : '']
-      : score >= 70 ? ['👍 יפה! שמעתי ', en(fmt(said)), '. ' + g('נסה', 'נסי') + ' עוד פעם, ברור יותר, בשביל 3 כוכבים.']
-      : ['שמעתי ', en(fmt(said || '?')), '. ' + g('תקשיב', 'תקשיבי') + ' לאיך אומרים, ' + g('ונסה', 'ונסי') + ' שוב לאט 🙂']));
-    if (score >= 90) burst(scoreEl, 12); else if (score < 70 && tries === 1) Speech.en(word, .7);
+    const pass = score >= SAY_PASS, left = SAY_TRIES - tries;
+    msg.replaceChildren(...(pass ? ['👏 מצוין! ' + g('אמרת', 'אמרת') + ' בדיוק ', en(fmt(word)), bonus ? ' · ⭐ כוכב בונוס!' : '']
+      : done ? ['שמעתי ', en(fmt(said || '?')), '. אפשר להתאמן עוד 🙂']
+      : left > 0 ? ['שמעתי ', en(fmt(said || '?')), `. צריך 90 כדי להמשיך. ${g('תקשיב', 'תקשיבי')} לאיך אומרים ${g('ונסה', 'ונסי')} שוב, ${left === 1 ? 'נשאר ניסיון אחד' : `נשארו ${left} ניסיונות`}.`]
+      : ['שמעתי ', en(fmt(said || '?')), '. אפשר להמשיך, אבל בסבב הזה אין נקודות. בפעם הבאה זה יצליח 💪']));
+    if (pass) { burst(scoreEl, 12); finish(true); }
+    else { if (!done) Speech.en(word, .7); if (left <= 0) finish(false); }
   });
-  return h('div', { class: 'speak say-word' }, target, h('div', { class: 'speak-row' }, mic, model), scoreEl, msg);
+  box.append(...[target, h('div', { class: 'speak-row' }, mic, model), scoreEl, msg].filter(Boolean));
+  return box;
+}
+// a round with a say-it gate: points only if the child said it well (Guard keeps this round's misses until then)
+function sayPoints(passed, stageKey) {
+  if (passed) return Guard.star(stageKey);
+  runAdd(99);   // counts as a round on the map, with 0 points
+  return 0;
 }
 function markSpoken() {
   const k = dayKey(); state.spoken[k] = (state.spoken[k] || 0) + 1;
@@ -2397,7 +2420,7 @@ function timerSettings() {
 /* Version update. The build writes the version into the game and into version.json on the site.
    "Check" asks the site for version.json; "update" clears the offline copy and loads the new one.
    Progress lives in localStorage, so updating never touches it. */
-const APP_VERSION = 'b1d20ab4', APP_BUILT = '26.11.2026 20:52';
+const APP_VERSION = '34b7b4df', APP_BUILT = '27.11.2026 15:41';
 const SITE = 'https://uriz1991.github.io/english-letters-game/';
 function updateBox() {
   const fromFile = location.protocol === 'file:';
@@ -2869,9 +2892,9 @@ function speakSettings() {
   if (Mic.SR) {
     const on = RAW.get('asr', true) === true;
     const cb = h('input', { type: 'checkbox', id: 'asrCb' }); cb.checked = on;
-    cb.addEventListener('change', () => { RAW.set('asr', cb.checked); toast(cb.checked ? 'בדיקת ההגייה האוטומטית הופעלה בטלפון הזה.' : 'בדיקת ההגייה האוטומטית כבויה. הקול לא נשלח לשום מקום.'); });
+    cb.addEventListener('change', () => { RAW.set('asr', cb.checked); toast(cb.checked ? 'בדיקת ההגייה האוטומטית הופעלה בטלפון הזה.' : 'בדיקת ההגייה כבויה. הקול לא נשלח לשום מקום, ותרגילי הדיבור נעצרים עד שמפעילים אותה שוב.', 5000); });
     box.append(h('label', { for: 'asrCb', class: 'check-row' }, cb, ' בדיקת הגייה אוטומטית'),
-      h('p', { style: 'margin:4px 0 0;font-size:13px' }, 'פועל כברירת מחדל, ואפשר לכבות. כשהוא פועל, הקול של הילד נשלח לשירות זיהוי הדיבור של הדפדפן (בכרום: השרתים של גוגל) כדי לבדוק מה נאמר, ובמקום הקלטה המשחק אומר מה הוא שמע. הבדיקה סלחנית ולא משפיעה על הנקודות. ההגדרה נשמרת רק בטלפון הזה.'));
+      h('p', { style: 'margin:4px 0 0;font-size:13px' }, 'פועל כברירת מחדל, ואפשר לכבות. כשהוא פועל, הקול של הילד נשלח לשירות זיהוי הדיבור של הדפדפן (בכרום: השרתים של גוגל) כדי לבדוק מה נאמר, ובמקום הקלטה המשחק אומר מה הוא שמע. בשיעורים, ב"מה שמעת?" וב"קוראים מילה" הדיבור הוא חלק מהתרגיל: ממשיכים אחרי ציון 90, ואחרי 3 ניסיונות ממשיכים בלי נקודות. אם מכבים את הבדיקה, התרגילים האלה נעצרים עד שמפעילים אותה שוב. ההגדרה נשמרת רק בטלפון הזה.'));
   }
   return box;
 }
@@ -3209,7 +3232,7 @@ function StageListen(res) {
       b.addEventListener('click', () => {
         if (solved) return;
         if (L === item.L) {
-          solved = true; b.classList.add('right'); pop(b); burst(b); earned += Guard.star(SK);
+          solved = true; b.classList.add('right'); pop(b); burst(b);
           Mastery.rec('L:' + item.L, firstTry);
           const shown = lower ? kw.w : kw.w.toUpperCase();
           reveal.innerHTML = '';
@@ -3217,13 +3240,16 @@ function StageListen(res) {
           else reveal.append(h('b', null, shown[0]), shown.slice(1));
           info.innerHTML = '';
           info.append('האות ', en(show(item.L)), ' נשמעת כמו ', h('b', null, item.snd), ` · ${kw.he}`);
-          info.classList.remove('hidden'); nextBtn.classList.remove('hidden');
-          // now say the word out loud (with a score); it does not hold up the next round
-          const sw = sayWordBox(kw.w, { show: shown, emoji: kw.e }); if (sw) { info.after(sw); enter(sw); }
-          msg.textContent = 'נכון! 🎉';
+          info.classList.remove('hidden');
+          // now say the word out loud: part of the round. Points and "next" only after it (90+, or 3 tries with 0 points)
+          const sw = sayWordBox(kw.w, { show: shown, emoji: kw.e, onDone: ok => {
+            earned += sayPoints(ok, SK); nextBtn.classList.remove('hidden');
+            save(round + 1 < ROUNDS ? round + 1 : round);
+          } });
+          info.after(sw); enter(sw);
+          msg.textContent = 'נכון! 🎉 ' + g('עכשיו תגיד', 'עכשיו תגידי') + ' את המילה בקול 🎤';
           pop(reveal);
           Speech.en(kw.w, .7);
-          save(round + 1 < ROUNDS ? round + 1 : round);
         } else {
           b.classList.add('wrong'); shake(b); firstTry = false; Guard.miss();
           msg.textContent = 'כמעט! ' + g('הקשב', 'הקשיבי') + (atEnd ? ' לצליל האחרון ' : ' לצליל הראשון ') + g('ונסה', 'ונסי') + ' שוב 🙂';
@@ -4076,14 +4102,16 @@ function StageRead(res) {
       b.addEventListener('click', () => {
         if (solved) return;
         if (o === item) {
-          solved = true; b.classList.add('right'); pop(b); burst(b); earned += Guard.star('read');
+          solved = true; b.classList.add('right'); pop(b); burst(b);
           Mastery.rec('W:' + item.w, firstTry);
           msg.innerHTML = ''; msg.append(g('קראת', 'קראת') + ': ', en(fmt(item.w)), ` = ${item.he} 🎉`);
           const t = tipEl(item.tip); if (t) { extra.append(t); enter(t); }
-          const sw = sayWordBox(item.w); if (sw) { extra.append(sw); enter(sw); }
-          nextBtn.classList.remove('hidden');
+          const sw = sayWordBox(item.w, { onDone: ok => {
+            earned += sayPoints(ok, 'read'); nextBtn.classList.remove('hidden');
+            saveAt(round + 1 < ROUNDS ? round + 1 : round);
+          } });
+          extra.append(sw); enter(sw);
           Speech.en(item.w, .7);
-          saveAt(round + 1 < ROUNDS ? round + 1 : round);
         } else {
           b.classList.add('wrong'); shake(b); firstTry = false; Guard.miss();
           msg.textContent = 'כמעט! ' + g('קרא', 'קראי') + ' שוב את הצלילים למעלה 🙂';
@@ -5180,13 +5208,18 @@ function Lesson(i) {
         h('button', { class: 'btn secondary', onclick: () => MapScreen() }, '🗺️ למפה'))));
     if (first) burst(big, 18);
   };
+  const said = new Set();   // cards whose word was already said in this lesson (going back does not lock them again)
   const show = () => {
     if (k >= cards.length) return done();
     const c = cards[k], app = screen(stationTitle(s));
-    app.append(progressDots(cards.length, k), h('div', { class: 'lesson' }, ...c.body().filter(Boolean)),
+    const lesson = h('div', { class: 'lesson' }, ...c.body().filter(Boolean));
+    const gate = $('.say-word[data-gate]', lesson), locked = !!gate && !said.has(k);
+    const next = h('button', { class: 'btn green', onclick: () => { k++; show(); } }, k === cards.length - 1 ? 'סיימתי ✓' : 'הבא ←');
+    const wait = h('p', { class: 'hint' + (locked ? '' : ' hidden') }, '🎤 ' + g('קודם תגיד את המילה בקול, ואז ממשיכים', 'קודם תגידי את המילה בקול, ואז ממשיכים'));
+    if (locked) { next.disabled = true; const at = k; gate.addEventListener('saydone', () => { said.add(at); next.disabled = false; wait.classList.add('hidden'); pop(next); }); }
+    app.append(progressDots(cards.length, k), lesson, wait,
       h('div', { class: 'row' },
-        k > 0 ? h('button', { class: 'btn secondary', onclick: () => { k--; show(); } }, '→ הקודם') : null,
-        h('button', { class: 'btn green', onclick: () => { k++; show(); } }, k === cards.length - 1 ? 'סיימתי ✓' : 'הבא ←')));
+        k > 0 ? h('button', { class: 'btn secondary', onclick: () => { k--; show(); } }, '→ הקודם') : null, next));
     enter($('.lesson', app));
     setTimeout(c.say, 350);
   };
