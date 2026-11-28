@@ -1,11 +1,15 @@
 rules_version = '2';
-// Each parent (Google account) can read and write only their own children. Everything else is closed.
+// Each family (the parent who made it + parents it approved) can read and write only its own children. Everything else is closed.
 // Paste into Firebase console > Firestore Database > Rules, then Publish.
 service cloud.firestore {
   match /databases/{database}/documents {
+    // A family = the parent who made it (uid) + the parents that parent approved (meta/members).
+    // Every parent in the family can read and write the children and the shared parent code.
     match /parents/{uid}/kids/{kid} {
-      allow read, delete: if request.auth != null && request.auth.uid == uid;
-      allow create, update: if request.auth != null && request.auth.uid == uid
+      allow read: if isFamily(uid) || isKid(uid, kid);
+      allow delete: if isFamily(uid);
+      allow create, update: if (isFamily(uid) || (request.method == 'update' && isKid(uid, kid)
+          && request.resource.data.name == resource.data.name && request.resource.data.g == resource.data.g))   // a child saves progress, not their name
         && kid.matches('^[a-z0-9]{4,20}$')
         && request.resource.data.keys().hasOnly(['name', 'avatar', 'g', 'progress', 'updated'])
         && request.resource.data.name is string && request.resource.data.name.size() <= 30
@@ -14,15 +18,80 @@ service cloud.firestore {
         && request.resource.data.progress is string && request.resource.data.progress.size() <= 300000
         && request.resource.data.updated is int;
     }
-    // The parent code (the same on every phone of the account): only a salt and a SHA-256, never the code itself.
-    match /parents/{uid}/meta/{doc} {
-      allow read, delete: if request.auth != null && request.auth.uid == uid;
-      allow create, update: if request.auth != null && request.auth.uid == uid && doc == 'pin'
+    // The parent code (the same on every phone of the family): only a salt and a SHA-256, never the code itself.
+    match /parents/{uid}/meta/pin {
+      allow read, delete: if isFamily(uid);
+      allow create, update: if isFamily(uid)
         && request.resource.data.keys().hasOnly(['salt', 'hash', 't'])
         && request.resource.data.keys().hasAll(['salt', 'hash', 't'])
         && request.resource.data.salt is string && request.resource.data.salt.matches('^[0-9a-f]{32}$')
         && request.resource.data.hash is string && request.resource.data.hash.matches('^[0-9a-f]{64}$')
         && request.resource.data.t is int;
+    }
+    // The other parents of this family: m = their account ids, nm = their names (same order). Up to 4.
+    // k (optional) = children who sign in with their own Google account: { account id: child id }. Up to 10.
+    // A child's account is never in m, so it never gets the parent's powers.
+    // Only the parent who made the family adds or removes parents. That parent never loses access (isFamily checks uid first).
+    match /parents/{uid}/meta/members {
+      allow read: if isFamily(uid);
+      allow delete: if request.auth != null && request.auth.uid == uid;
+      allow create, update: if request.auth != null && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['m', 'nm', 'k']) && request.resource.data.keys().hasAll(['m', 'nm'])
+        && (!('k' in request.resource.data) || (request.resource.data.k is map && request.resource.data.k.size() <= 10
+          && !(uid in request.resource.data.k)))
+        && request.resource.data.m is list && request.resource.data.m.size() <= 4
+        && request.resource.data.nm is list && request.resource.data.nm.size() == request.resource.data.m.size()
+        && !(uid in request.resource.data.m);
+    }
+    // A parent who joined another family keeps a pointer to it here, in their own space. It gives no access by itself.
+    match /parents/{uid}/meta/family {
+      allow read, delete: if request.auth != null && request.auth.uid == uid;
+      allow create, update: if request.auth != null && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['f', 'k']) && request.resource.data.keys().hasAll(['f'])
+        && (!('k' in request.resource.data) || (request.resource.data.k is string && request.resource.data.k.matches('^[a-z0-9]{4,20}$')))
+        && request.resource.data.f is string && request.resource.data.f.size() > 0 && request.resource.data.f.size() <= 128
+        && request.resource.data.f != uid;
+    }
+    // Asking to join: allowed only with a live invite code of this family, as yourself (rid = your account id,
+    // email = your real Google email). Only the family's parent sees the requests; the asker may cancel their own.
+    match /parents/{uid}/requests/{rid} {
+      allow read: if request.auth != null && request.auth.uid == uid;
+      allow delete: if request.auth != null && (request.auth.uid == uid || request.auth.uid == rid);
+      allow create: if request.auth != null && rid == request.auth.uid && rid != uid
+        && request.resource.data.keys().hasOnly(['code', 'name', 'email', 't', 'k'])
+        && request.resource.data.keys().hasAll(['code', 'name', 'email', 't'])
+        && request.resource.data.code is string && request.resource.data.code.matches('^[a-z0-9]{12}$')
+        && request.resource.data.name is string && request.resource.data.name.size() <= 60
+        && request.resource.data.email == request.auth.token.email
+        && request.resource.data.t is int
+        && exists(/databases/$(database)/documents/invites/$(request.resource.data.code))
+        && get(/databases/$(database)/documents/invites/$(request.resource.data.code)).data.o == uid
+        && get(/databases/$(database)/documents/invites/$(request.resource.data.code)).data.exp > request.time.toMillis()
+        && request.resource.data.get('k', '') == get(/databases/$(database)/documents/invites/$(request.resource.data.code)).data.get('k', '');
+    }
+    // Invite codes: 12 random letters/digits, valid up to 24 hours. Read one only by knowing its code (no listing).
+    // Without k: an invite for a parent. With k: links that one child of the family to the child's own Google account.
+    match /invites/{code} {
+      allow get: if request.auth != null;
+      allow delete: if request.auth != null && resource.data.o == request.auth.uid;
+      allow create: if request.auth != null && code.matches('^[a-z0-9]{12}$')
+        && request.resource.data.keys().hasOnly(['o', 'exp', 'k']) && request.resource.data.keys().hasAll(['o', 'exp'])
+        && (!('k' in request.resource.data) || (request.resource.data.k is string && request.resource.data.k.matches('^[a-z0-9]{4,20}$')))
+        && request.resource.data.o == request.auth.uid
+        && request.resource.data.exp is int
+        && request.resource.data.exp > request.time.toMillis()
+        && request.resource.data.exp <= request.time.toMillis() + 90000000;
+    }
+    // a child who signs in with their own Google account: only their own profile, linked by the family's parent
+    function isKid(uid, kid) {
+      return request.auth != null
+        && exists(/databases/$(database)/documents/parents/$(uid)/meta/members)
+        && get(/databases/$(database)/documents/parents/$(uid)/meta/members).data.get('k', {}).get(request.auth.uid, '') == kid;
+    }
+    function isFamily(uid) {
+      return request.auth != null && (request.auth.uid == uid
+        || (exists(/databases/$(database)/documents/parents/$(uid)/meta/members)
+          && request.auth.uid in get(/databases/$(database)/documents/parents/$(uid)/meta/members).data.m));
     }
 
     // Everyone's leaderboard (a parent adds a child; off by default).
