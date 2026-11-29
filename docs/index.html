@@ -1628,6 +1628,7 @@ function Start() {
   Lock.open = false;
   if (Cloud.possible() && !Cloud.known()) return LoginScreen();
   if (RAW.get('joinCode', null) && Sync.on()) return JoinInvite();
+  if (Family.kid() && PID !== Family.kid() && Profiles.get(Family.kid())) { loadProfile(Family.kid()); renderStars(); }
   if (!PID) return ProfilePicker();
   if (!store.get('intro', false)) {
     // a child who already plays does not need the intro
@@ -1739,8 +1740,9 @@ function Home() {
   app.append(h('div', { class: 'kid-home' }, meBar, mapBtn, ...(resumeBtn ? [resumeBtn] : []), tiles,
     h('div', { class: 'row' },
       h('button', { class: 'link-btn', onclick: () => Intro(() => Home()) }, '❓ איך משחקים'),
-      h('button', { class: 'link-btn', onclick: () => ProfilePicker() }, '👥 החלפת שחקן 🔒'),
-      h('button', { class: 'link-btn', onclick: () => ParentArea() }, '👪 להורים 🔒'))));
+      ...(Family.kid() ? [h('button', { class: 'link-btn', onclick: () => KidDevice() }, '📱 המכשיר שלי')]
+        : [h('button', { class: 'link-btn', onclick: () => ProfilePicker() }, '👥 החלפת שחקן 🔒'),
+          h('button', { class: 'link-btn', onclick: () => ParentArea() }, '👪 להורים 🔒')]))));
   enter(mapBtn);
   shopOpened(mm);
 }
@@ -2206,7 +2208,19 @@ const PinSync = {
    No code yet on this phone: first a sum for grown-ups, then the parent picks a code and types it twice.
    Forgot the code: on the site the parent signs in again with the same Google account; in a file, the sum.
    mode 'new' = pick a new code (the parent is already inside). */
+// on a child's own account there is no parents area and no switching child: the parents manage from their phones
+function KidDevice() {
+  endRun();
+  const p = me(), app = screen('המכשיר שלי');
+  app.append(h('div', { class: 'end' }, h('div', { class: 'big' }, '📱'),
+    h('h2', null, p ? `המשחק של ${p.name}` : 'המשחק שלי'),
+    h('p', null, 'המכשיר הזה מחובר לחשבון הגוגל שלך. ההתקדמות נשמרת לבד, וההורים רואים אותה אצלם.'),
+    h('p', { class: 'sub' }, 'החלפת ילד, טיימר והגדרות של הורים נעשים בטלפון של ההורים.'),
+    h('div', { class: 'row' }, h('button', { class: 'btn green', onclick: () => Home() }, 'חזרה למשחק ←')),
+    h('div', { class: 'row' }, h('button', { class: 'link-btn', onclick: () => Cloud.signOut() }, 'התנתקות'))));
+}
 function ParentGate(then, cancel, mode) {
+  if (Family.kid()) return KidDevice();
   const m = $('#modal');
   if (!mode && !Lock.has() && Sync.on() && navigator.onLine) {
     m.replaceChildren(h('div', { class: 'card pin-card', role: 'dialog', 'aria-modal': 'true' }, h('p', { class: 'sub' }, '⏳ בודקים אם כבר יש קוד הורים בחשבון...')));
@@ -2352,6 +2366,7 @@ function boardBox() {
 }
 /* The parents area (behind the code): every child at a glance, then the settings */
 function ParentArea() {
+  if (Family.kid()) return KidDevice();
   if (!Lock.open) return ParentGate(ParentArea);
   if (!Profiles.list().length) return ProfileForm();
   endRun();
@@ -2425,7 +2440,7 @@ function timerSettings() {
 /* Version update. The build writes the version into the game and into version.json on the site.
    "Check" asks the site for version.json; "update" clears the offline copy and loads the new one.
    Progress lives in localStorage, so updating never touches it. */
-const APP_VERSION = '4756ea10', APP_BUILT = '29.11.2026 15:56';
+const APP_VERSION = '498a8eaa', APP_BUILT = '29.11.2026 16:10';
 const SITE = 'https://uriz1991.github.io/english-letters-game/';
 function updateBox() {
   const fromFile = location.protocol === 'file:';
@@ -2555,7 +2570,7 @@ const Cloud = {
     } else if (!confirm('להתנתק? הילדים וההתקדמות שמורים בחשבון, ויחזרו כשמתחברים שוב.')) return;
     try { await this.load(); await this.fa.signOut(this.auth); } catch (e) {}
     this.setUser(null);
-    Sync.wipeLocal(); for (const k of ['owner', 'fam', 'famReq', 'famInv', 'pin', 'pinWait']) RAW.del(k);
+    Sync.wipeLocal(); for (const k of ['owner', 'fam', 'famReq', 'famInv', 'famKidInv', 'pin', 'pinWait']) RAW.del(k);
     renderStars(); LoginScreen();
   },
   redraw() { const b = document.getElementById('acctBox'); if (b && b._draw) b._draw(); },
@@ -2567,6 +2582,7 @@ const Cloud = {
    This phone works in one family: RAW 'fam' = { u: me, f: root } when it is someone else's family. */
 const Family = {
   co() { return !!RAW.get('fam', null); },   // this phone works in a family another parent made
+  kid() { const f = RAW.get('fam', null); return (f && f.k) || null; },   // ...as that one child (the child's own Google account)
   async root() { const uid = await Cloud.uid(), f = RAW.get('fam', null); return f && f.u === uid ? f.f : uid; },
   // read my pointer from the account, and keep it only while that family still lets me in
   async resolve() {
@@ -2574,13 +2590,14 @@ const Family = {
     const d = await Sync.api('GET', `/parents/${uid}/meta/family`);
     const f = d && d.fields && d.fields.f && d.fields.f.stringValue;
     if (!f) { RAW.del('fam'); return uid; }
+    const k = d.fields.k && d.fields.k.stringValue;   // a child's account: only that child's profile
     let ok;
-    try { ok = !!(await Sync.api('GET', `/parents/${f}/meta/members`)); }
+    try { ok = !!(await Sync.api('GET', k ? `/parents/${f}/kids/${k}` : `/parents/${f}/meta/members`)); }
     catch (e) { if (!/\b403\b/.test(e.message)) throw e; ok = false; }
-    if (ok) { RAW.set('fam', { u: uid, f }); return f; }
+    if (ok) { RAW.set('fam', k ? { u: uid, f, k } : { u: uid, f }); return f; }
     // removed by the family's parent: back to my own account, said once
     try { await Sync.api('DELETE', `/parents/${uid}/meta/family`); } catch (e) {}
-    if (RAW.get('fam', null)) toast('👪 ההורה הראשי הסיר אותך מהמשפחה. חזרת לחשבון שלך.', 6000);
+    if (RAW.get('fam', null)) toast(k ? '🔗 ההורה ניתק את החשבון הזה מהמשחק.' : '👪 ההורה הראשי הסיר אותך מהמשפחה. חזרת לחשבון שלך.', 6000);
     RAW.del('fam');
     return uid;
   },
@@ -2660,7 +2677,9 @@ const Sync = {
   // bring the account's children to this phone. Returns true if something on the phone changed.
   async pull() {
     const uid = await Family.root();
-    const out = await this.api('GET', `/parents/${uid}/kids?pageSize=100`);
+    const kid = Family.kid();
+    const out = kid ? { documents: [await this.api('GET', `/parents/${uid}/kids/${kid}`)].filter(Boolean) }
+      : await this.api('GET', `/parents/${uid}/kids?pageSize=100`);
     const docs = (out && out.documents) || [];
     const inCloud = new Set(), d = this.dirty(), synced = new Set(RAW.get('synced', [])), gone = new Set(RAW.get('delq', []));
     let list = Profiles.list(), changed = false;
@@ -2942,31 +2961,52 @@ const FamilyApi = {
   arr(x) { return ((x && x.arrayValue && x.arrayValue.values) || []).map(v => v.stringValue || ''); },
   async members(uid) {
     const d = await Sync.api('GET', `/parents/${uid}/meta/members`), f = (d && d.fields) || {};
-    return { m: this.arr(f.m), nm: this.arr(f.nm), k: f.k || null };
+    const kf = (f.k && f.k.mapValue && f.k.mapValue.fields) || {};
+    return { m: this.arr(f.m), nm: this.arr(f.nm), kmap: Object.fromEntries(Object.entries(kf).map(([a, v]) => [a, v.stringValue || ''])) };
   },
   async saveMembers(uid, mem) {
     const arr = a => ({ arrayValue: a.length ? { values: a.map(s => ({ stringValue: s })) } : {} });
     const fields = { m: arr(mem.m), nm: arr(mem.nm) };
-    if (mem.k) fields.k = mem.k;   // children linked to their own Google account (kept as is)
+    // children linked to their own Google account: { account id: child id }
+    const ks = Object.entries(mem.kmap || {});
+    if (ks.length) fields.k = { mapValue: { fields: Object.fromEntries(ks.map(([a, c]) => [a, { stringValue: c }])) } };
     await Sync.api('PATCH', `/parents/${uid}/meta/members`, { fields });
   },
-  inv() { const v = RAW.get('famInv', null); return v && v.exp > Date.now() ? v : null; },
-  async invite() {
+  // the open invite: for a parent (no kid), or to link one child to the child's own Google account
+  inv(kid) { const v = kid ? RAW.get('famKidInv', {})[kid] : RAW.get('famInv', null); return v && v.exp > Date.now() ? v : null; },
+  async invite(kid) {
     const uid = await Cloud.uid(), code = inviteCode(), exp = Date.now() + 24 * 3600 * 1000;
-    await Sync.api('PATCH', `/invites/${code}?currentDocument.exists=false`, { fields: { o: { stringValue: uid }, exp: { integerValue: String(exp) } } });
-    const old = this.inv(); if (old) try { await Sync.api('DELETE', `/invites/${old.code}`); } catch (e) {}
-    RAW.set('famInv', { code, exp });
+    const fields = { o: { stringValue: uid }, exp: { integerValue: String(exp) } };
+    if (kid) fields.k = { stringValue: kid };
+    await Sync.api('PATCH', `/invites/${code}?currentDocument.exists=false`, { fields });
+    const old = this.inv(kid); if (old) try { await Sync.api('DELETE', `/invites/${old.code}`); } catch (e) {}
+    if (kid) RAW.set('famKidInv', { ...RAW.get('famKidInv', {}), [kid]: { code, exp } }); else RAW.set('famInv', { code, exp });
     return { code, exp };
+  },
+  async peek(code) {   // what an invite link is for: null = a parent, or the child's id
+    const inv = await Sync.api('GET', `/invites/${code}`), f = inv && inv.fields;
+    return f && f.k ? f.k.stringValue : null;
   },
   async requests() {
     const uid = await Cloud.uid(), out = await Sync.api('GET', `/parents/${uid}/requests?pageSize=20`);
     return ((out && out.documents) || []).map(d => {
       const f = d.fields || {}, s = k => (f[k] && f[k].stringValue) || '';
       return { rid: d.name.split('/').pop(), name: s('name'), email: s('email'), code: s('code'), k: s('k') };
-    }).filter(r => !r.k);   // children's requests come with the next step
+    });
   },
   async approve(r) {
     const uid = await Cloud.uid(), mem = await this.members(uid);
+    if (r.k) {   // a child's own account: one account per child, never a parent
+      for (const [a, c] of Object.entries(mem.kmap)) if (c === r.k) delete mem.kmap[a];
+      if (mem.m.includes(r.rid)) throw new Error('parent');
+      mem.kmap[r.rid] = r.k;
+      await this.saveMembers(uid, mem);
+      await Sync.api('DELETE', `/parents/${uid}/requests/${r.rid}`);
+      try { await Sync.api('DELETE', `/invites/${r.code}`); } catch (e) {}
+      const ki = RAW.get('famKidInv', {}); delete ki[r.k]; RAW.set('famKidInv', ki);
+      return;
+    }
+    if (mem.m.includes(r.rid) === false && Object.prototype.hasOwnProperty.call(mem.kmap, r.rid)) throw new Error('kidacct');
     if (!mem.m.includes(r.rid)) {
       if (mem.m.length >= 4) throw new Error('full');
       mem.m.push(r.rid); mem.nm.push((r.name || r.email || 'הורה').slice(0, 60));
@@ -2977,6 +3017,11 @@ const FamilyApi = {
     if ((this.inv() || {}).code === r.code) RAW.del('famInv');
   },
   async reject(r) { const uid = await Cloud.uid(); await Sync.api('DELETE', `/parents/${uid}/requests/${r.rid}`); },
+  async unlinkKid(kid) {
+    const uid = await Cloud.uid(), mem = await this.members(uid);
+    for (const [a, c] of Object.entries(mem.kmap)) if (c === kid) delete mem.kmap[a];
+    await this.saveMembers(uid, mem);
+  },
   async remove(rid) {
     const uid = await Cloud.uid(), mem = await this.members(uid), i = mem.m.indexOf(rid);
     if (i < 0) return;
@@ -2989,15 +3034,15 @@ const FamilyApi = {
     if (!/^[a-z0-9]{12}$/.test(code)) return 'bad';
     const uid = await Cloud.uid(), inv = await Sync.api('GET', `/invites/${code}`), f = inv && inv.fields;
     if (!f || !f.o) return 'bad';
-    if (f.k) return 'kid';
-    const o = f.o.stringValue;
+    const o = f.o.stringValue, k = f.k ? f.k.stringValue : '';
     if (o === uid) return 'self';
     if (Number((f.exp && f.exp.integerValue) || 0) < Date.now()) return 'old';
     const me = this.me();
     try { await Sync.api('DELETE', `/parents/${o}/requests/${uid}`); } catch (e) {}   // an older request of mine (the rules allow create only)
-    await Sync.api('PATCH', `/parents/${o}/requests/${uid}`, { fields: {
-      code: { stringValue: code }, name: { stringValue: me.name }, email: { stringValue: me.email }, t: { integerValue: String(Date.now()) } } });
-    RAW.set('famReq', { u: uid, o, t: Date.now() });
+    const fields = { code: { stringValue: code }, name: { stringValue: me.name }, email: { stringValue: me.email }, t: { integerValue: String(Date.now()) } };
+    if (k) fields.k = { stringValue: k };   // the rules allow it only if the invite is for this same child
+    await Sync.api('PATCH', `/parents/${o}/requests/${uid}`, { fields });
+    RAW.set('famReq', k ? { u: uid, o, k, t: Date.now() } : { u: uid, o, t: Date.now() });
     return 'sent';
   },
   pendingReq() { const r = RAW.get('famReq', null); return r && Cloud.user && r.u === Cloud.user.uid ? r : null; },
@@ -3010,22 +3055,27 @@ const FamilyApi = {
     const r = RAW.get('famReq', null); if (!r) return false;
     const uid = await Cloud.uid(); if (r.u !== uid) { RAW.del('famReq'); return false; }
     let ok = false;
-    try { ok = !!(await Sync.api('GET', `/parents/${r.o}/meta/members`)); } catch (e) { if (!/\b403\b/.test(e.message)) throw e; }
-    if (!ok || !(await this.enter(r.o))) return false;
+    try { ok = !!(await Sync.api('GET', r.k ? `/parents/${r.o}/kids/${r.k}` : `/parents/${r.o}/meta/members`)); } catch (e) { if (!/\b403\b/.test(e.message)) throw e; }
+    if (!ok || !(await this.enter(r.o, false, r.k))) return false;
     RAW.del('famReq');
     return true;
   },
   // move this phone to another family's children (root = the family's parent), or back to my own (root = me).
   // What this phone did not save yet goes to the family it belongs to first; if it cannot be saved, nothing moves.
-  async enter(root, ask) {
+  async enter(root, ask, kid) {
     if (Sync.pending()) await Sync.push();
     if (Sync.pending() && !(ask && confirm('יש התקדמות שעוד לא נשמרה בחשבון, כי אין אינטרנט. אם עוברים עכשיו היא תימחק מהטלפון. לעבור בכל זאת?'))) return false;
     const uid = await Cloud.uid();
     if (root === uid) { await Sync.api('DELETE', `/parents/${uid}/meta/family`); RAW.del('fam'); }
-    else { await Sync.api('PATCH', `/parents/${uid}/meta/family`, { fields: { f: { stringValue: root } } }); RAW.set('fam', { u: uid, f: root }); }
+    else {
+      const fields = { f: { stringValue: root } }; if (kid) fields.k = { stringValue: kid };
+      await Sync.api('PATCH', `/parents/${uid}/meta/family`, { fields });
+      RAW.set('fam', kid ? { u: uid, f: root, k: kid } : { u: uid, f: root });
+    }
     Sync.wipeLocal(); RAW.set('owner', root);
-    for (const k of ['pin', 'pinWait', 'bmap', 'bsent', 'bdel', 'bref', 'famInv']) RAW.del(k);
-    await Sync.pull(); await PinSync.pull();
+    for (const k of ['pin', 'pinWait', 'bmap', 'bsent', 'bdel', 'bref', 'famInv', 'famKidInv']) RAW.del(k);
+    await Sync.pull();
+    if (kid) { if (Profiles.get(kid)) loadProfile(kid); } else await PinSync.pull();
     return true;
   },
 };
@@ -3053,7 +3103,7 @@ document.addEventListener('visibilitychange', () => {
 });
 function joinedNotice() {
   renderStars();
-  const body = 'ההורה הראשי אישר אותך. מעכשיו שניכם רואים ומנהלים את אותם ילדים.';
+  const body = Family.kid() ? 'ההורה אישר! מעכשיו ההתקדמות שלך נשמרת בחשבון שלך, מכל מכשיר.' : 'ההורה הראשי אישר אותך. מעכשיו שניכם רואים ומנהלים את אותם ילדים.';
   // a phone notification only if the parent allowed it and the game is not on the screen right now
   if (document.visibilityState !== 'visible' && 'Notification' in window && Notification.permission === 'granted') {
     const opt = { body, icon: 'icon-192.png', tag: 'family-ok' };
@@ -3064,10 +3114,12 @@ function joinedNotice() {
   const big = h('span', { class: 'sticker' }, '🎉');
   md.replaceChildren(h('div', { class: 'card', role: 'dialog', 'aria-modal': 'true', id: 'joinedBox' }, big,
     h('div', { class: 'prompt' }, '👪 אושרת!'), h('p', { class: 'sub' }, body),
-    h('div', { class: 'row' }, h('button', { class: 'btn green', onclick: close }, 'לראות את הילדים ←'))));
+    h('div', { class: 'row' }, h('button', { class: 'btn green', onclick: close }, Family.kid() ? 'למשחק ←' : 'לראות את הילדים ←'))));
   md.hidden = false; pop(big); burst(big, 22);
 }
-const famErr = e => !navigator.onLine ? 'צריך אינטרנט בשביל זה. נסו שוב כשיש חיבור.' : e && /full/.test(e.message) ? 'אפשר עד 4 הורים נוספים במשפחה.' : 'זה לא הצליח. נסו שוב בעוד רגע.';
+const famErr = e => !navigator.onLine ? 'צריך אינטרנט בשביל זה. נסו שוב כשיש חיבור.' : e && /full/.test(e.message) ? 'אפשר עד 4 הורים נוספים במשפחה.'
+  : e && /parent/.test(e.message) ? 'החשבון הזה כבר מחובר כהורה במשפחה, ולכן הוא לא יכול להיות גם חשבון של ילד.'
+  : e && /kidacct/.test(e.message) ? 'החשבון הזה כבר מחובר כחשבון של ילד, ולכן הוא לא יכול להיות גם הורה.' : 'זה לא הצליח. נסו שוב בעוד רגע.';
 // joining with a code: from the parent area, or right after signing in (before making a child)
 function joinBox(after) {
   const box = h('div', { class: 'fam-join' });
@@ -3098,7 +3150,7 @@ function joinBox(after) {
       try {
         const res = await FamilyApi.ask(inp.value);
         if (res === 'sent') return draw();
-        msg.textContent = { bad: 'הקוד לא נמצא. בודקים שהוא הוקלד נכון.', old: 'הקוד כבר לא בתוקף. מבקשים מההורה הראשי קוד חדש.', self: 'זה קוד של המשפחה שלך 🙂', kid: 'זה קוד של ילד. ילד מתחבר איתו במכשיר שלו.' }[res];
+        msg.textContent = { bad: 'הקוד לא נמצא. בודקים שהוא הוקלד נכון.', old: 'הקוד כבר לא בתוקף. מבקשים מההורה הראשי קוד חדש.', self: 'זה קוד של המשפחה שלך 🙂' }[res];
       } catch (e) { msg.textContent = famErr(e); }
     };
     inp.addEventListener('keydown', e => { if (e.key === 'Enter') send(); });
@@ -3129,14 +3181,22 @@ function JoinInvite() {
           h('div', { class: 'row' }, h('button', { class: 'btn secondary', onclick: () => Start() }, 'בינתיים למשחק ←')));
         return;
       }
-      msg.textContent = { bad: 'ההזמנה לא נמצאה. אולי היא כבר שומשה. מבקשים מההורה ששלח אותה הזמנה חדשה.', old: 'ההזמנה כבר לא בתוקף. מבקשים מההורה ששלח אותה הזמנה חדשה.', self: 'זו הזמנה של המשפחה שלך 🙂', kid: 'זו הזמנה לילד, לא להורה.' }[res];
+      msg.textContent = { bad: 'ההזמנה לא נמצאה. אולי היא כבר שומשה. מבקשים מההורה ששלח אותה הזמנה חדשה.', old: 'ההזמנה כבר לא בתוקף. מבקשים מההורה ששלח אותה הזמנה חדשה.', self: 'זו הזמנה של המשפחה שלך 🙂' }[res];
       go.classList.add('hidden'); later.replaceChildren(h('button', { class: 'btn secondary', onclick: () => Start() }, 'למשחק ←'));
     } catch (e) { go.disabled = false; msg.textContent = famErr(e); }
   });
-  box.append(...[h('div', { class: 'big' }, '👪'), h('h2', null, 'הוזמנת לנהל יחד את הילדים'),
-    h('p', null, 'הורה אחר הזמין אותך למשחק האותיות באנגלית. שולחים בקשה, ההורה ששלח את ההזמנה מאשר אותה, ומאז שניכם רואים ומנהלים את אותם ילדים.'),
-    Profiles.list().length ? h('p', { class: 'hint' }, 'הילדים שכבר יש בחשבון שלך לא יימחקו. הם רק מוסתרים כל עוד את/ה במשפחה המשותפת.') : null,
-    msg, go, later].filter(Boolean));
+  const big = h('div', { class: 'big' }, '👪'), title = h('h2', null, 'הוזמנת לנהל יחד את הילדים');
+  const about = h('p', null, 'הורה אחר הזמין אותך למשחק האותיות באנגלית. שולחים בקשה, ההורה ששלח את ההזמנה מאשר אותה, ומאז שניכם רואים ומנהלים את אותם ילדים.');
+  const hidden = Profiles.list().length ? h('p', { class: 'hint' }, 'הילדים שכבר יש בחשבון שלך לא יימחקו. הם רק מוסתרים כל עוד את/ה במשפחה המשותפת.') : null;
+  box.append(...[big, title, about, hidden, msg, go, later].filter(Boolean));
+  // a link for a child: the same one tap, different words
+  FamilyApi.peek(code).then(k => {
+    if (!k) return;
+    big.textContent = '🧒'; title.textContent = 'הזמנה לשחק מהחשבון שלך';
+    about.textContent = 'ההורה שלך הזמין אותך לשחק במשחק האותיות באנגלית מחשבון הגוגל שלך. שולחים בקשה, ההורה מאשר, ומאז ההתקדמות שלך נשמרת בחשבון שלך מכל מכשיר.';
+    if (hidden) hidden.remove();
+    go.textContent = '📨 כן, לבקש';
+  }).catch(() => {});
   app.append(box);
   enter(box);
 }
@@ -3168,12 +3228,46 @@ function familyBox() {
           if (!confirm(`להסיר את ${mem.nm[i] || 'ההורה'} מהמשפחה? הוא/היא לא יראו יותר את הילדים.`)) return;
           try { await FamilyApi.remove(rid); toast('הוסר/ה מהמשפחה.'); redraw(); } catch (e) { toast(famErr(e)); }
         } }, 'הסרה'))));
-      for (const r of reqs) parts.push(h('div', { class: 'fam-req' },
+      for (const r of reqs.filter(x => !x.k)) parts.push(h('div', { class: 'fam-req' },
         h('p', { style: 'margin:0' }, '📨 בקשה להצטרף: ', h('b', null, r.name || 'בלי שם'), h('span', { dir: 'ltr', style: 'display:block;text-align:right;font-size:14px' }, r.email)),
         h('p', { style: 'margin:4px 0;font-size:13px' }, 'מאשרים רק אם מכירים את המייל הזה.'),
         h('div', { class: 'row', style: 'justify-content:flex-start' },
           h('button', { class: 'btn green small', onclick: async () => { try { await FamilyApi.approve(r); toast('👪 אושר! עכשיו אתם מנהלים את הילדים יחד.'); redraw(); } catch (e) { toast(famErr(e)); } } }, '✅ אישור'),
           h('button', { class: 'btn secondary small', onclick: async () => { try { await FamilyApi.reject(r); redraw(); } catch (e) { toast(famErr(e)); } } }, 'דחייה'))));
+      // children who sign in with their own Google account
+      const nameOf = id => (Profiles.get(id) || {}).name || 'ילד';
+      for (const r of reqs.filter(x => x.k)) parts.splice(parts.indexOf(title) + 1, 0, h('div', { class: 'fam-req' },
+        h('p', { style: 'margin:0' }, '🧒 בקשה להתחבר בתור ', h('b', null, nameOf(r.k)), ': ', h('b', null, r.name || 'בלי שם'), h('span', { dir: 'ltr', style: 'display:block;text-align:right;font-size:14px' }, r.email)),
+        h('p', { style: 'margin:4px 0;font-size:13px' }, 'מאשרים רק אם זה חשבון הגוגל של הילד.'),
+        h('div', { class: 'row', style: 'justify-content:flex-start' },
+          h('button', { class: 'btn green small', onclick: async () => { try { await FamilyApi.approve(r); toast(`🔗 ${nameOf(r.k)} מחובר/ת לחשבון הגוגל שלו/שלה.`); redraw(); } catch (e) { toast(famErr(e)); } } }, '✅ אישור'),
+          h('button', { class: 'btn secondary small', onclick: async () => { try { await FamilyApi.reject(r); redraw(); } catch (e) { toast(famErr(e)); } } }, 'דחייה'))));
+      const kidRows = Profiles.list().map(p => {
+        const linked = Object.values(mem.kmap).includes(p.id), kinv = FamilyApi.inv(p.id);
+        if (linked) return h('div', { class: 'fam-row' }, h('span', null, '🔗 ', h('b', null, p.name), ' משחק/ת מחשבון גוגל משלו/ה'),
+          h('button', { class: 'btn secondary small', onclick: async () => {
+            if (!confirm(`לנתק את ${p.name} מחשבון הגוגל שלו/ה? ההתקדמות נשארת, ו${p.name} ימשיך/תמשיך לשחק אצלך.`)) return;
+            try { await FamilyApi.unlinkKid(p.id); toast('נותק.'); redraw(); } catch (e) { toast(famErr(e)); }
+          } }, 'ניתוק'));
+        if (kinv) {
+          const link = `${SITE}#join=${kinv.code}`;
+          const text = `${p.name}, זה הקישור שלך למשחק האותיות באנגלית 🧒\nלוחצים עליו ומתחברים עם חשבון הגוגל שלך:\n${link}`;
+          return h('div', { class: 'fam-inv' }, h('p', { style: 'margin:6px 0 2px' }, '🔗 קישור לחשבון הגוגל של ', h('b', null, p.name), ':'),
+            h('div', { class: 'fam-code', dir: 'ltr', style: 'font-size:15px;letter-spacing:0' }, link),
+            h('p', { style: 'margin:2px 0 6px;font-size:13px' }, 'פותחים את הקישור במכשיר של הילד ומתחברים עם הגוגל שלו. הבקשה מופיעה כאן לאישור. לשימוש אחד, 24 שעות.'),
+            h('div', { class: 'row', style: 'justify-content:flex-start' },
+              h('button', { class: 'btn small', onclick: async () => {
+                try { if (navigator.share) { await navigator.share({ text }); return; } } catch (e) { return; }
+                try { await navigator.clipboard.writeText(link); toast('הקישור הועתק 📋'); } catch (e) { alert(link); }
+              } }, '📤 שליחה'),
+              h('a', { class: 'btn secondary small', style: 'text-decoration:none', href: 'mailto:?subject=' + encodeURIComponent('הקישור שלך למשחק האותיות') + '&body=' + encodeURIComponent(text) }, '📧 במייל')));
+        }
+        return h('div', { class: 'fam-row' }, h('span', null, '🧒 ', h('b', null, p.name)),
+          h('button', { class: 'btn secondary small', 'data-kid': p.id, onclick: async () => { try { await FamilyApi.invite(p.id); redraw(); } catch (e) { toast(famErr(e)); } } }, '🔗 לחבר לגוגל'));
+      });
+      if (kidRows.length) parts.push(h('p', { style: 'margin:14px 0 4px' }, h('b', null, '🧒 ילדים עם חשבון גוגל משלהם')),
+        h('p', { style: 'margin:0 0 6px;font-size:13px' }, 'ילד עם חשבון גוגל משלו משחק מהמכשיר שלו ורואה רק את עצמו. ההתקדמות שלו נשמרת גם אצלך. לילד מתחת לגיל 13 ייתכן שגוגל יבקש ממך לאשר את הכניסה באפליקציית Family Link.'),
+        ...kidRows);
       const inv = FamilyApi.inv();
       if (inv) {
         const until = new Date(inv.exp).toLocaleString('he-IL', { weekday: 'long', hour: '2-digit', minute: '2-digit' });
@@ -3265,6 +3359,7 @@ function installHelp() {
    Who is playing? (child profiles)
    ========================================================= */
 function ProfilePicker(editing) {
+  if (Family.kid()) return Profiles.get(Family.kid()) ? (loadProfile(Family.kid()), Start()) : KidDevice();
   const list = Profiles.list();
   if (!list.length) return ProfileForm();
   // a child is playing: switching to another child (or editing) is for parents. No child yet = anyone picks.
@@ -3288,6 +3383,7 @@ function ProfilePicker(editing) {
 }
 // back: where to return after editing (from the parents area it goes back there, without switching child)
 function ProfileForm(id, back) {
+  if (Family.kid()) return KidDevice();
   // editing a child, or adding one when there are children already, is for parents
   if ((id || Profiles.list().length) && !Lock.open) return ParentGate(() => ProfileForm(id, back));
   const old = id ? Profiles.get(id) : null;
