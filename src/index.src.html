@@ -425,6 +425,11 @@ canvas.trace{background:#fff;border-radius:20px;box-shadow:0 4px 0 var(--line);t
 .fam-req{margin:10px 0;padding:10px;border:2px dashed var(--line);border-radius:12px}
 .fam-code{font:800 28px/1.2 ui-monospace,Consolas,monospace;letter-spacing:3px;text-align:center;padding:8px;border-radius:12px;background:var(--blue-soft);user-select:all}
 .fam-more summary{cursor:pointer;font-weight:700;padding:6px 0}
+.say-q{display:flex;align-items:center;justify-content:center;gap:18px;margin:10px 0}
+.say-q .say-letter{font-size:72px;font-weight:800;line-height:1;color:var(--ink)}
+.say-q .emoji{font-size:76px;line-height:1}
+.syl-q{text-align:center;font-size:64px;font-weight:800;margin:14px 0 6px}
+.syl-he{font-family:'Noto Sans Hebrew','Arial Hebrew',Arial,sans-serif;font-size:44px}
 .say-target{display:flex;align-items:center;justify-content:center;gap:10px;margin:0 0 8px;font-size:17px;font-weight:700}
 .say-target .w{font-size:28px;font-weight:800;direction:ltr}
 .say-target .emoji{font-size:30px}
@@ -898,7 +903,7 @@ function stageStarsFor(level, key) {
 const Resume = {
   save(stage, data) { store.set('resume', { level: state.level, caseMode: state.caseMode, stage, data, run: Run || undefined, at: Date.now() }); },
   clear() { store.del('resume'); },
-  get() { return store.get('resume', null); },
+  get() { const r = store.get('resume', null); if (r && r.run && r.run.id && !/^e:/.test(r.run.id) && stationIndex(r.run.id) < 0) { store.del('resume'); return null; } return r; },
 };
 
 /* =========================================================
@@ -1243,7 +1248,7 @@ function sayWordBox(word, opts = {}) {
       : left > 0 ? ['שמעתי ', en(fmt(said || '?')), `. צריך 90 כדי להמשיך. ${g('תקשיב', 'תקשיבי')} לאיך אומרים ${g('ונסה', 'ונסי')} שוב, ${left === 1 ? 'נשאר ניסיון אחד' : `נשארו ${left} ניסיונות`}.`]
       : ['שמעתי ', en(fmt(said || '?')), '. אפשר להמשיך, אבל בסבב הזה אין נקודות. בפעם הבאה זה יצליח 💪']));
     if (pass) { burst(scoreEl, 12); finish(true); }
-    else { if (!done) Speech.en(word, .7); if (left <= 0) finish(false); }
+    else { if (!done && opts.onMiss) opts.onMiss(); if (!done) Speech.en(word, .7); if (left <= 0) finish(false); }
   });
   box.append(...[target, h('div', { class: 'speak-row' }, mic, model), scoreEl, msg].filter(Boolean));
   return box;
@@ -1600,11 +1605,11 @@ function EndScreen(stageKey, earned, again, nextIdx) {
    Home
    ========================================================= */
 const STAGES = [];
-const RESUME_NAMES = { listen: 'מה שמעת?', pairs: 'זוגות', mirror: 'אתגר אותיות מראה', build: 'בונים מילה', missing: 'מה חסר?', 'write-letters': 'כותבים אותיות', 'write-words': 'כותבים מילה', read: 'קוראים מילה', talk: 'מדברים', link: 'מילים מחברות', sentence: 'בונים משפט', chat: 'שיחות', digraph: 'צירופי אותיות' };
+const RESUME_NAMES = { listen: 'מה שמעת?', pairs: 'זוגות', mirror: 'אתגר אותיות מראה', build: 'בונים מילה', missing: 'מה חסר?', 'write-letters': 'כותבים אותיות', 'write-words': 'כותבים מילה', read: 'קוראים מילה', talk: 'מדברים', link: 'מילים מחברות', sentence: 'בונים משפט', chat: 'שיחות', digraph: 'צירופי אותיות', say: 'אומרים בקול', syl: 'הברות' };
 const RESUME_RUN = {
   listen: d => StageListen(d), pairs: d => StagePairs(d), mirror: d => MirrorChallenge(d.earned, d),
   build: d => StageBuild(d), missing: d => StageMissing(d), 'write-letters': d => WriteLetters(d), 'write-words': d => WriteWords(d),
-  read: d => StageRead(d), talk: d => StageTalk(d), link: d => StageLink(d), sentence: d => StageSentence(d), chat: d => StageChat(d), digraph: d => StageDigraph(d),
+  read: d => StageRead(d), talk: d => StageTalk(d), link: d => StageLink(d), sentence: d => StageSentence(d), chat: d => StageChat(d), digraph: d => StageDigraph(d), say: d => StageSay(d), syl: d => StageSyl(d),
 };
 function goalBar() {
   const min = Math.floor(todaySec() / 60), goal = state.goal;
@@ -1989,7 +1994,7 @@ const Shop = {
   },
   save(d) { store.set('shop', d); },
   coins() { return Math.max(0, state.stars - this.get().spent); },
-  open(m = mapState()) { return SHOP_ON && m.at >= SHOP_AT; },
+  open(m = mapState()) { return SHOP_ON && (m.far != null ? m.far : m.at) >= SHOP_AT; },
   has(it, id = PID) { return it.price === 0 || this.get(id).owned.includes(it.id); },
   buy(it) {
     const d = this.get();
@@ -2384,7 +2389,7 @@ function ParentArea() {
     return h('div', { class: 'card pa-kid' + (r.id === PID ? ' me' : '') },
       h('div', { class: 'pa-top' }, h('span', { class: 'av' }, avatarEl(r.id)),
         h('span', { class: 'nm' }, h('b', null, r.name, r.id === PID ? h('span', { class: 'pa-now' }, playing + ' עכשיו') : null),
-          h('small', null, `🗺️ תחנה ${r.at + 1}: ${stationTitle(stationAt(r.at))}`))),
+          h('small', null, `🗺️ תחנה ${r.next + 1}: ${stationTitle(stationAt(r.next))}`))),
       h('div', { class: 'pa-stats' }, stat('⭐', r.mstars, 'כוכבים במפה'), stat('⏱️', min, 'דקות היום'), stat('🔥', r.fire, 'ימים ברצף')),
       h('div', { class: 'row', style: 'justify-content:flex-start;margin-top:10px' },
         h('button', { class: 'btn small', onclick: () => kidReport(r.id) }, '📊 דוח'),
@@ -2791,7 +2796,7 @@ const Board = {
   },
   fields(id, e) {
     const m = normMap(RAW.get(`p${id}_map`, null)) || { at: 0, pass: {} };
-    const p = Profiles.get(id), at = Math.min(100000, m.at), st = Math.min(999999, mapStars(m));
+    const p = Profiles.get(id), at = Math.min(100000, m.far != null ? m.far : m.at), st = Math.min(999999, mapStars(m));
     return { a: e.a, b: e.b, n: e.n, av: Math.max(0, AVATARS.indexOf(p ? p.avatar : '')), at, st, sc: at * 1000000 + st };
   },
   doc(f) { const fields = {}; for (const [k, v] of Object.entries(f)) fields[k] = { integerValue: String(v) }; return { fields }; },
@@ -3681,6 +3686,85 @@ function StageListen(res) {
       speakerPic(kw.e, sayWord), reveal, msg, choices, info, nextBtn);
     enter(choices);
     setTimeout(sayWord, 350);
+  }
+  play();
+}
+
+/* =========================================================
+   אומרים בקול (map v6): the picture and its letter, no sound first. The child remembers the English word
+   and says it (retrieval + speaking). 10 points when said well with no help, 3 after a hint or a weak try, 0 after 3 tries.
+   ========================================================= */
+function StageSay(res) {
+  const letters = Run ? Run.letters : newLetters().map(x => x.L);
+  let order, round = 0, earned = 0;
+  if (res && res.order) { order = res.order; round = res.round || 0; earned = res.earned || 0; }
+  else order = shuffle(letters.flatMap(L => findLetter(L).kws.map((k, i) => [L, i]))).slice(0, Run ? Run.rounds : 6);
+  const ROUNDS = order.length;
+  const save = r => Resume.save('say', { order, round: r, earned });
+  function play() {
+    save(round);
+    const app = screen('אומרים בקול');
+    const [L, ki] = order[round], x = findLetter(L), kw = x.kws[ki] || x.kws[0];
+    const lower = state.caseMode === 'lower', shown = lower ? kw.w : kw.w.toUpperCase();
+    let misses = 0, done = false;
+    const word = h('div', { class: 'word-reveal en hidden' }, shown);
+    const nextBtn = nextButton(round === ROUNDS - 1, () => { round++; if (round < ROUNDS) return play(); EndScreen('say', earned, () => StageSay()); });
+    const hint = h('button', { class: 'btn small secondary', type: 'button' }, '💡 רמז');
+    hint.addEventListener('click', () => { if (done) return; misses = Math.max(misses, 1); word.classList.remove('hidden'); pop(word); Speech.en(kw.w, .7); hint.disabled = true; });
+    const sw = sayWordBox(kw.w, { onMiss: () => { misses++; }, onDone: ok => {
+      done = true; hint.disabled = true; word.classList.remove('hidden');
+      runAdd(ok ? Math.min(misses, 2) : 99);   // 10, 3 or 0 points on the map
+      if (ok && misses < 2) { addStar('say'); earned++; }
+      Mastery.rec('W:' + kw.w, ok && misses === 0);
+      nextBtn.classList.remove('hidden'); save(round + 1 < ROUNDS ? round + 1 : round);
+    } });
+    app.append(progressDots(ROUNDS, round),
+      h('div', { class: 'prompt' }, g('מה המילה? תגיד', 'מה המילה? תגידי') + ' אותה בקול באנגלית'),
+      h('div', { class: 'say-q' }, h('span', { class: 'say-letter en' }, lower ? L.toLowerCase() : L), h('span', { class: 'emoji' }, kw.e)),
+      h('p', { class: 'sub' }, `${kw.he} · ${g('נסה', 'נסי')} להיזכר לבד, ורק אז רמז`),
+      h('div', { class: 'row' }, hint), word, sw, nextBtn);
+    enter($('.say-q', app));
+  }
+  play();
+}
+/* =========================================================
+   הברות (map v6): an English syllable and the same syllable with Hebrew niqqud (BA = בַּ), both ways.
+   Reading only: the game's voice cannot say a syllable alone correctly, so hearing syllables waits for real recordings.
+   ========================================================= */
+function StageSyl(res) {
+  const known = Run ? Run.known : newLetters().map(x => x.L), unit = Run ? Run.letters : known;
+  const pool = sylPool(known, unit.some(L => CAP_VOWELS.includes(L)) ? unit : ['A']);
+  let order, round = 0, earned = 0;
+  if (res && res.order) { order = res.order; round = res.round || 0; earned = res.earned || 0; }
+  else order = Array.from({ length: Run ? Run.rounds : 6 }, (_, i) => [pool[i % pool.length].en, i % 2]);
+  order = res && res.order ? order : shuffle(order);
+  const ROUNDS = order.length;
+  const save = r => Resume.save('syl', { order, round: r, earned });
+  function play() {
+    save(round);
+    const app = screen('הברות');
+    const [en0, dir] = order[round], item = pool.find(p => p.en === en0) || pool[0];
+    const others = shuffle(pool.filter(p => p !== item)).slice(0, Math.min(2, pool.length - 1));
+    const opts = shuffle([item, ...others]);
+    let solved = false; Guard.start();
+    const nextBtn = nextButton(round === ROUNDS - 1, () => { round++; if (round < ROUNDS) return play(); EndScreen('syl', earned, () => StageSyl()); });
+    const msg = h('p', { class: 'sub' }, dir === 0 ? 'איך קוראים את זה בעברית?' : 'איך כותבים את זה באנגלית?');
+    const choices = h('div', { class: 'choices' }, opts.map(o => {
+      const b = h('button', { class: 'choice' + (dir === 0 ? ' syl-he' : ' en'), type: 'button', dir: dir === 0 ? 'rtl' : 'ltr' }, dir === 0 ? o.he : o.en);
+      b.addEventListener('click', () => {
+        if (solved) return;
+        if (o === item) {
+          solved = true; b.classList.add('right'); pop(b); burst(b); earned += Guard.star('syl');
+          msg.replaceChildren(en(item.en), ' = ', h('span', { class: 'syl-he' }, item.he), ' 🎉');
+          nextBtn.classList.remove('hidden'); save(round + 1 < ROUNDS ? round + 1 : round);
+        } else { b.classList.add('wrong'); shake(b); Guard.miss(); msg.textContent = 'כמעט! ' + g('תסתכל', 'תסתכלי') + ' על האות הראשונה ועל התנועה 🙂'; }
+      });
+      return b;
+    }));
+    app.append(progressDots(ROUNDS, round),
+      h('div', { class: 'prompt' }, dir === 0 ? 'מה זה בעברית?' : 'מה זה באנגלית?'),
+      h('div', { class: 'syl-q' + (dir === 0 ? ' en' : ' syl-he') }, dir === 0 ? item.en : item.he), msg, choices, nextBtn);
+    enter(choices);
   }
   play();
 }
@@ -5267,6 +5351,8 @@ const KIND = {
   frame: { icon: '🗣️', name: 'בונים משפט', run: () => StageSentence() },
   chat: { icon: '💭', name: 'שיחה', run: () => StageChat() },
   digraph: { icon: '🔤', name: 'צירופי אותיות', run: () => StageDigraph() },
+  say: { icon: '🎤', name: 'אומרים בקול', run: () => StageSay() },
+  syl: { icon: '🔡', name: 'הברות', run: () => StageSyl() },
   chest: { icon: '🎁', name: 'תיבת הפתעה' },
   learn: { icon: '📚', name: 'לומדים' },
 };
@@ -5279,6 +5365,23 @@ const zoneOf = gi => gi < 2 ? { opts: 3, pct: .6 } : gi < 8 ? { opts: 4, pct: .7
    then a block of the same letters in small letters (lesson, capital-to-small pairs, listening, writing,
    mirror letters, quiz). From the words phase on, everything is in small letters, like real English.
    Stations that were retired stay in MAP_BUILT with "gone", so old saved progress (map v1) still maps by index. */
+const UNITS = ['ABC', 'DEF', 'GHI', 'JKL', 'MNO', 'PQR', 'STU', 'VWX', 'YZ'];
+const CAP_VOWELS = 'AEIOU';
+/* Syllables: an English consonant + vowel, matched to the same syllable with Hebrew niqqud (BA = בַּ).
+   Only clear cases: C and G only before A, O, U (before E and I they are soft); C and K are the same sound,
+   so only one of them per vowel; no Q, X, W, Y, J. U is patach here (sun, bus), like the vowel card. */
+const SYL_CONS = { B: 'בּ', C: 'ק', D: 'ד', F: 'פ', G: 'ג', H: 'ה', K: 'ק', L: 'ל', M: 'מ', N: 'נ', P: 'פּ', R: 'ר', S: 'ס', T: 'ט', V: 'ו', Z: 'ז' };
+const sylHe = (c, v) => v === 'O' ? SYL_CONS[c] + 'וֹ' : SYL_CONS[c] + (v === 'E' ? '\u05B6' : v === 'I' ? '\u05B4' : '\u05B7');
+function sylPool(known, unit) {
+  const vowels = unit.filter(L => CAP_VOWELS.includes(L)), out = [], he = new Set();
+  for (const v of vowels) for (const c of known) {
+    if (!(c in SYL_CONS) || ((c === 'C' || c === 'G') && (v === 'E' || v === 'I'))) continue;
+    const x = sylHe(c, v);
+    if (he.has(x)) continue;   // one English spelling per Hebrew syllable (CA and KA are both קַ)
+    he.add(x); out.push({ en: c + v, he: x });
+  }
+  return out;
+}
 const MAP_BUILT = (() => {
   const out = [], seen = {};
   // every station has a stable id = its key + kind, so new stations can be added anywhere without moving a child's stars.
@@ -5292,45 +5395,81 @@ const MAP_BUILT = (() => {
     out.push({ rounds: 8, v: 1, ...s, id, i: out.length });
   };
   let known = [];
+  // the map until v5 taught letters 2 at a time. Those stations stay here, retired (gone: 6), in the same order,
+  // so progress saved by an older version still maps to them (MAP_V1 and the ids). See unitMigrate.
+  const addOld = st => add({ ...st, gone: st.gone || 6 });
   MAP_GROUPS.forEach((grp, gi) => {
     const letters = grp.split(''); known = [...known, ...letters];
     const K = [...known], z = zoneOf(gi), level = findLetter(letters[0]).lvl;
     const base = { phase: 1, letters, known: K, level, opts: Math.min(z.opts, K.length), pct: z.pct, tag: grp, key: grp };
     const words = fitWords({ known: K }).length;
     // map v3: every block starts with a lesson (learn first, then practise). v: 3 keeps it out of MAP_V1.
-    add({ ...base, kind: 'learn', v: 3, title: 'לומדים: ' + letters.join(' ') });
-    add({ ...base, kind: 'listen' });
-    add({ ...base, kind: 'pairs', gone: 4, letters: [...letters, ...K.filter(x => !letters.includes(x)).slice(-4)] });
-    add({ ...base, kind: 'write', rounds: 2 });
+    addOld({ ...base, kind: 'learn', v: 3, title: 'לומדים: ' + letters.join(' ') });
+    addOld({ ...base, kind: 'listen' });
+    addOld({ ...base, kind: 'pairs', gone: 4, letters: [...letters, ...K.filter(x => !letters.includes(x)).slice(-4)] });
+    addOld({ ...base, kind: 'write', rounds: 2 });
     // map v5: no words in the middle of learning letters (they come after the whole level, with their own lesson)
-    if (words >= 5) add({ ...base, kind: 'build', gone: 5 });
-    if (words >= 8) add({ ...base, kind: 'missing', gone: 5 });
-    if (words >= 12 && gi % 2) add({ ...base, kind: 'read', rounds: 6, gone: 5 });
-    if (gi % 2) add({ ...base, kind: 'listen', letters: K.slice(-4), tag: 'חזרה', key: grp + '-rev', pct: Math.min(.9, z.pct + .05) });
+    if (words >= 5) addOld({ ...base, kind: 'build', gone: 5 });
+    if (words >= 8) addOld({ ...base, kind: 'missing', gone: 5 });
+    if (words >= 12 && gi % 2) addOld({ ...base, kind: 'read', rounds: 6, gone: 5 });
+    if (gi % 2) addOld({ ...base, kind: 'listen', letters: K.slice(-4), tag: 'חזרה', key: grp + '-rev', pct: Math.min(.9, z.pct + .05) });
     if (gi === 3 || gi === 7 || gi === 12) {   // end of a block of letters
-      if (LEVELS[level - 1].mirror) add({ ...base, kind: 'mirror', gone: 4, tag: LEVELS[level - 1].mirror.join(' ') });
+      if (LEVELS[level - 1].mirror) addOld({ ...base, kind: 'mirror', gone: 4, tag: LEVELS[level - 1].mirror.join(' ') });
       const lv = ALL_ABC.filter(L => findLetter(L).lvl === level);
-      add({ ...base, kind: 'listen', letters: lv, rounds: 10, pct: .9, quiz: true, tag: `${lv[0]}–${lv[lv.length - 1]}` });
+      addOld({ ...base, kind: 'listen', letters: lv, rounds: 10, pct: .9, quiz: true, tag: `${lv[0]}–${lv[lv.length - 1]}` });
       // map v5: now the letters make words. First a lesson (letters -> word), then building, missing letter, reading
       // maxLen 3 + cvc: the child only just learned the letters, so the first words are short and regular (bag, bed, cab), never 6 letters
       const wb = { ...base, v: 5, letters: [], key: 'lw' + level, tag: 'מילים', maxLen: 3, cvc: true };
-      add({ ...wb, kind: 'learn', words: true, title: 'לומדים: מאותיות למילה' });
-      add({ ...wb, kind: 'build' });
-      add({ ...wb, kind: 'missing' });
-      add({ ...wb, kind: 'read', rounds: 6 });
-      add({ ...base, kind: 'chest' });
+      addOld({ ...wb, kind: 'learn', words: true, title: 'לומדים: מאותיות למילה' });
+      addOld({ ...wb, kind: 'build' });
+      addOld({ ...wb, kind: 'missing' });
+      addOld({ ...wb, kind: 'read', rounds: 6 });
+      addOld({ ...base, kind: 'chest' });
       // map v4: the small letters of this level, right after its capitals
       const low = lv.map(L => L.toLowerCase()), range = `${low[0]}–${low[low.length - 1]}`, half = Math.ceil(lv.length / 2);
       const lo = { ...base, v: 4, cs: 'lower', letters: lv, key: 'low' + level, tag: range, opts: Math.min(z.opts, lv.length) };
-      add({ ...lo, kind: 'learn', title: `לומדים: אותיות קטנות ${range}` });
-      add({ ...lo, kind: 'pairs', title: 'זוגות: אות גדולה ואות קטנה' });
-      add({ ...lo, kind: 'listen', title: 'מה שמעת? אותיות קטנות' });
-      add({ ...lo, kind: 'write', rounds: 2, letters: lv.slice(0, half), key: `low${level}-a`, title: `כותבים אותיות קטנות ${low[0]}–${low[half - 1]}` });
-      add({ ...lo, kind: 'write', rounds: 2, letters: lv.slice(half), key: `low${level}-b`, title: `כותבים אותיות קטנות ${low[half]}–${low[low.length - 1]}` });
-      if (LEVELS[level - 1].mirror) add({ ...lo, kind: 'mirror', tag: LEVELS[level - 1].mirror.join(' ') });
-      add({ ...lo, kind: 'listen', rounds: 10, pct: .9, quiz: true, title: '🏁 בוחן: אותיות קטנות' });
-      add({ ...lo, kind: 'chest' });
+      addOld({ ...lo, kind: 'learn', title: `לומדים: אותיות קטנות ${range}` });
+      addOld({ ...lo, kind: 'pairs', title: 'זוגות: אות גדולה ואות קטנה' });
+      addOld({ ...lo, kind: 'listen', title: 'מה שמעת? אותיות קטנות' });
+      addOld({ ...lo, kind: 'write', rounds: 2, letters: lv.slice(0, half), key: `low${level}-a`, title: `כותבים אותיות קטנות ${low[0]}–${low[half - 1]}` });
+      addOld({ ...lo, kind: 'write', rounds: 2, letters: lv.slice(half), key: `low${level}-b`, title: `כותבים אותיות קטנות ${low[half]}–${low[low.length - 1]}` });
+      if (LEVELS[level - 1].mirror) addOld({ ...lo, kind: 'mirror', tag: LEVELS[level - 1].mirror.join(' ') });
+      addOld({ ...lo, kind: 'listen', rounds: 10, pct: .9, quiz: true, title: '🏁 בוחן: אותיות קטנות' });
+      addOld({ ...lo, kind: 'chest' });
     }
+  });
+  // map v6 (the parent asked for it): units of 3 letters, each in the same fixed cycle:
+  // learn -> hear -> say (a picture word out loud, from memory) -> write -> syllables (a unit with a vowel)
+  // -> first words (once the known letters make enough) -> a short quiz -> a chest. Then the same 3 letters small.
+  let uk = [], wordsOn = false;
+  UNITS.forEach((u, ui) => {
+    const letters = u.split(''); uk = [...uk, ...letters];
+    const K = [...uk], z = ui < 1 ? { opts: 3, pct: .6 } : ui < 4 ? { opts: 4, pct: .75 } : { opts: 5, pct: .8 };
+    const level = findLetter(letters[0]).lvl;
+    // the old 2-letter map also had a group YZ: the last unit gets its own key, so ids never collide
+    const base = { phase: 1, v: 6, letters, known: K, level, opts: Math.min(z.opts, K.length), pct: z.pct, tag: u, key: u === 'YZ' ? 'YZ-u' : u };
+    add({ ...base, kind: 'learn', title: 'לומדים: ' + letters.join(' ') });
+    add({ ...base, kind: 'listen' });
+    add({ ...base, kind: 'say', rounds: letters.length * 2, pct: .6, title: 'אומרים בקול: ' + letters.join(' ') });
+    add({ ...base, kind: 'write', rounds: 2 });
+    if (sylPool(K, letters).length >= 2) add({ ...base, kind: 'syl', rounds: 6, title: 'הברות: ' + letters.filter(L => CAP_VOWELS.includes(L)).map(v => 'B' + v).join(' ') });
+    const wb = { ...base, maxLen: 3, cvc: true };
+    if (fitWords({ known: K, maxLen: 3, cvc: true }).length >= 3) {
+      if (!wordsOn) { wordsOn = true; add({ ...wb, kind: 'learn', words: true, key: u + '-w', title: 'לומדים: מאותיות למילה' }); }
+      add({ ...wb, kind: 'build', rounds: 6 });
+      add({ ...wb, kind: 'read', rounds: 4 });
+    }
+    add({ ...base, kind: 'listen', quiz: true, rounds: 8, pct: .85, title: '🏁 בוחן: ' + letters.join(' ') });
+    add({ ...base, kind: 'chest' });
+    // the same letters, small (the capital is already known)
+    const low = u.toLowerCase(), lo = { ...base, cs: 'lower', key: low, tag: low };
+    add({ ...lo, kind: 'learn', title: 'לומדים: אותיות קטנות ' + [...low].join(' ') });
+    add({ ...lo, kind: 'pairs', title: 'זוגות: אות גדולה ואות קטנה' });
+    add({ ...lo, kind: 'listen', title: 'מה שמעת? אותיות קטנות ' + [...low].join(' ') });
+    add({ ...lo, kind: 'write', rounds: 2, title: 'כותבים אותיות קטנות ' + [...low].join(' ') });
+    if (u === 'PQR') add({ ...lo, kind: 'mirror', tag: 'b d p q' });   // b d p q are all known now
+    add({ ...lo, kind: 'listen', quiz: true, rounds: 8, pct: .85, title: '🏁 בוחן: ' + [...low].join(' ') });
+    add({ ...lo, kind: 'chest' });
   });
   [1, 2, 3].forEach(wl => {
     const base = { phase: 2, letters: [], known: ALL_ABC, level: wl, wl, opts: 5, pct: .8, tag: `מילים ${wl}`, key: 'w' + wl };
@@ -5388,10 +5527,38 @@ const stationTitle = s => s.title || (s.quiz ? `🏁 בוחן: ${KIND[s.kind].na
    The first map (v1) kept { at, best: { index: stars } }: it is moved to ids once, using the stations of map v1. */
 const MAP_V1 = MAP_BUILT.filter(s => s.v === 1);
 const v1Id = i => i < MAP_V1.length ? MAP_V1[i].id : 'e:' + (i - MAP_V1.length);
+const MAP_IDX = new Map(MAP.map((s, i) => [s.id, i]));
 function stationIndex(id) {
   if (/^e:\d+$/.test(id)) return MAP.length + +id.slice(2);
-  const i = MAP.findIndex(s => s.id === id); return i;
+  return MAP_IDX.has(id) ? MAP_IDX.get(id) : -1;
 }
+/* map v6: letters moved from groups of 2 to units of 3. A child's old letter stations (now retired) count by the
+   letters they taught: a letter counts as learned if an old "what did you hear?" or "writing" station with it was
+   passed (capitals and small letters apart). A unit whose letters are all learned is passed, with the old stars;
+   its word stations only if the child already passed the old words block. The new "say" and "syllables" stations
+   are never passed this way: they are new practice, as the parent decided. Runs on every load and changes nothing
+   the second time. */
+function unitMigrate(pass) {
+  const old = MAP_BUILT.filter(s => s.gone === 6 && s.phase === 1 && s.id in pass);
+  if (!old.length) return;
+  const cap = new Set(), low = new Set(), best = {};
+  let words = false;
+  for (const s of old) {
+    if (s.kind === 'listen' || s.kind === 'write') for (const L of s.letters) (s.cs === 'lower' ? low : cap).add(L);
+    if (/^lw\d/.test(s.key) && (s.kind === 'read' || s.kind === 'build')) words = true;
+    const k = s.kind + (s.cs === 'lower' ? ':low' : '');
+    best[k] = Math.max(best[k] || 0, pass[s.id]);
+  }
+  for (const s of MAP) {
+    if (s.v !== 6 || s.id in pass || s.kind === 'say' || s.kind === 'syl') continue;
+    if (!s.letters.every(L => (s.cs === 'lower' ? low : cap).has(L))) continue;
+    if ((s.kind === 'build' || s.kind === 'read' || s.words) && !words) continue;
+    pass[s.id] = s.kind === 'learn' ? 1 : s.kind === 'chest' ? 3 : Math.max(1, Math.min(3, best[s.kind + (s.cs === 'lower' ? ':low' : '')] || 2));
+  }
+}
+// the furthest station the child reached (for the shop, the boards and "station N"). "at" is the next one to play,
+// which can be earlier when new stations were added before it.
+function farOf(pass, at) { let far = at; for (const id in pass) { const i = stationIndex(id); if (i + 1 > far) far = i + 1; } return far; }
 function firstOpen(pass) { let i = 0; while (stationAt(i).id in pass) i++; return i; }
 function normMap(m) {
   if (!m) return null;
@@ -5401,11 +5568,14 @@ function normMap(m) {
     m = { v: 2, pass };
   }
   const pass = { ...(m.pass || {}) };
+  unitMigrate(pass);
   let last = -1; MAP.forEach((s, i) => { if (s.id in pass) last = i; });
-  MAP.forEach((s, i) => { if (s.v >= 4 && i < last && !(s.id in pass)) pass[s.id] = 1; });
+  // stations added in map v4/v5 before where the child is count as done; v6 stations do not (new practice)
+  MAP.forEach((s, i) => { if (s.v >= 4 && s.v < 6 && i < last && !(s.id in pass)) pass[s.id] = 1; });
   // a lesson added later before a block the child already started counts as done (no going back to learn what was already practised)
   MAP.forEach((s, i) => { if (s.kind === 'learn' && !(s.id in pass) && MAP[i + 1] && MAP[i + 1].id in pass) pass[s.id] = 1; });
-  return { v: 2, pass, at: firstOpen(pass), best: {} };
+  const at = firstOpen(pass);
+  return { v: 2, pass, at, far: farOf(pass, at), best: {} };
 }
 function mapState() {
   const raw = store.get('map', null);
@@ -5415,13 +5585,14 @@ function mapState() {
     const pass = {};
     for (const s of MAP) { if (s.phase !== 1 || s.kind === 'chest' || !s.letters.every(L => Mastery.isKnown('L:' + L))) break; pass[s.id] = s.kind === 'learn' ? 1 : 3; }
     m = { v: 2, pass, at: firstOpen(pass), best: {} };
+    m.far = farOf(pass, m.at);
   }
   if (!raw || raw.v !== 2) saveMap(m);
   return m;
 }
 // "best: {}" is kept so an older copy of the game on another phone does not break on the new format
 const saveMap = m => store.set('map', { v: 2, pass: m.pass, at: firstOpen(m.pass), best: {} });
-const mapStars = m => Object.values(m.pass).reduce((a, b) => a + b, 0);
+const mapStars = m => Object.entries(m.pass).reduce((a, [id, v]) => a + (stationIndex(id) >= 0 ? v : 0), 0);
 const bestAt = (m, i) => m.pass[stationAt(i).id] || 0;
 function runAdd(misses) { if (!Run) return; Run.max += 10; Run.points += misses === 0 ? 10 : misses === 1 ? 3 : 0; }
 function endRun() { if (!Run) return; Run = null; state.level = store.get('level', 1); }
@@ -5649,7 +5820,7 @@ function kidBoard() {
     const days = new Set(RAW.get(`p${p.id}_goalDays`, []));
     const d = new Date(); if (!days.has(dayKey(d))) d.setDate(d.getDate() - 1);
     let fire = 0; while (days.has(dayKey(d))) { fire++; d.setDate(d.getDate() - 1); }
-    return { ...p, at: m.at, mstars: mapStars(m), fire };
+    return { ...p, at: m.far != null ? m.far : m.at, next: m.at, mstars: mapStars(m), fire };
   }).sort((a, b) => b.at - a.at || b.mstars - a.mstars);
 }
 const MEDAL = ['🥇', '🥈', '🥉'];
