@@ -480,6 +480,10 @@ canvas.trace{background:#fff;border-radius:20px;box-shadow:0 4px 0 var(--line);t
 .say-q .emoji{font-size:76px;line-height:1}
 .syl-q{text-align:center;font-size:64px;font-weight:800;margin:14px 0 6px}
 .syl-he{font-family:'Noto Sans Hebrew','Arial Hebrew',Arial,sans-serif;font-size:44px}
+.ctx-sent{text-align:center;font-size:28px;font-weight:700;margin:12px 0 6px}
+.ctx-blank{display:inline-block;min-width:3.2em;border-bottom:4px solid var(--orange,#FF8A1F);color:var(--orange,#FF8A1F)}
+.ctx-blank.ok{min-width:0;border-bottom-color:var(--green,#1f9d55);color:var(--green,#1f9d55)}
+.ctx-choice{font-size:26px}
 .say-target{display:flex;align-items:center;justify-content:center;gap:10px;margin:0 0 8px;font-size:17px;font-weight:700}
 .say-target .w{font-size:28px;font-weight:800;direction:ltr}
 .say-target .emoji{font-size:30px}
@@ -909,6 +913,23 @@ const wordsLearned = () => { const pass = mapState().pass; return MAP.some(s => 
 const newLetters = () => { if (Run) return LETTERS.filter(x => Run.letters.includes(x.L)); const L = learnedABC(); return LETTERS.filter(x => x.lvl === state.level && L.includes(x.L)); };
 const knownABC = () => { if (Run) return Run.known; const L = learnedABC(); return LETTERS.filter(x => x.lvl <= state.level && L.includes(x.L)).map(x => x.L); };
 const findLetter = L => LETTERS.find(x => x.L === L.toUpperCase());
+/*TOPICS_DATA*/
+// topics (src/topics.data.js): a new picture word joins WORDS (its level = its hardest letter); every word knows its topics
+const TOPIC_OF = {};   // word -> [topic ids]
+const CTX_WORDS = [];  // words learned inside a sentence: { w, he, s, sHe, topic }
+for (const t of TOPICS) {
+  for (const [w, he, e] of t.pic) {
+    const k = w.toLowerCase();
+    (TOPIC_OF[k] = TOPIC_OF[k] || []).push(t.id);
+    if (!WORDS.some(x => x.w.toLowerCase() === k)) {
+      const L = Math.max(...[...k].filter(c => /[a-z]/.test(c)).map(c => findLetter(c).lvl));
+      const d = w.length <= 3 ? 1 : w.length === 4 ? 2 : 3, tip = autoTip(w);
+      WORDS.push(tip ? { L, d, w, he, e, tip } : { L, d, w, he, e });
+    }
+  }
+  for (const [w, he, s, sHe] of t.ctx) CTX_WORDS.push({ w, he, s, sHe, topic: t.id });
+}
+const topicOf = id => TOPICS.find(t => t.id === id);
 const levelWords = d => {
   if (Run) return fitWords(Run).filter(w => d == null || w.d === d);
   // the words of this level made of learned letters; only if there are too few, easier words fill in.
@@ -923,7 +944,7 @@ const findWord = s => WORDS.find(w => w.w === s && w.L === state.level) || WORDS
 const CVC = /^[b-df-hj-np-tvwyz][aeiou][b-df-hj-npqstvz]$/i;   // no r at the end: car, far are not read letter by letter
 function fitWords(st) {
   const set = new Set(st.known.map(x => x.toLowerCase())), seen = new Set();
-  return WORDS.filter(w => (!st.wl || w.L === st.wl) && (!st.maxLen || w.w.length <= st.maxLen) && (!st.cvc || CVC.test(w.w)) && [...w.w.toLowerCase()].every(c => !/[a-z]/.test(c) || set.has(c))
+  return WORDS.filter(w => (!st.topic || (TOPIC_OF[w.w.toLowerCase()] || []).includes(st.topic)) && (!st.wl || w.L === st.wl) && (!st.maxLen || w.w.length <= st.maxLen) && (!st.cvc || CVC.test(w.w)) && [...w.w.toLowerCase()].every(c => !/[a-z]/.test(c) || set.has(c))
     && !seen.has(w.w) && seen.add(w.w));
 }
 function runWords(n) {
@@ -1656,11 +1677,11 @@ function EndScreen(stageKey, earned, again, nextIdx) {
    Home
    ========================================================= */
 const STAGES = [];
-const RESUME_NAMES = { listen: 'מה שמעת?', pairs: 'זוגות', mirror: 'אתגר אותיות מראה', build: 'בונים מילה', missing: 'מה חסר?', 'write-letters': 'כותבים אותיות', 'write-words': 'כותבים מילה', read: 'קוראים מילה', talk: 'מדברים', link: 'מילים מחברות', sentence: 'בונים משפט', chat: 'שיחות', digraph: 'צירופי אותיות', say: 'אומרים בקול', syl: 'הברות' };
+const RESUME_NAMES = { listen: 'מה שמעת?', pairs: 'זוגות', mirror: 'אתגר אותיות מראה', build: 'בונים מילה', missing: 'מה חסר?', 'write-letters': 'כותבים אותיות', 'write-words': 'כותבים מילה', read: 'קוראים מילה', talk: 'מדברים', link: 'מילים מחברות', sentence: 'בונים משפט', chat: 'שיחות', digraph: 'צירופי אותיות', say: 'אומרים בקול', syl: 'הברות', ctx: 'מילה במשפט' };
 const RESUME_RUN = {
   listen: d => StageListen(d), pairs: d => StagePairs(d), mirror: d => MirrorChallenge(d.earned, d),
   build: d => StageBuild(d), missing: d => StageMissing(d), 'write-letters': d => WriteLetters(d), 'write-words': d => WriteWords(d),
-  read: d => StageRead(d), talk: d => StageTalk(d), link: d => StageLink(d), sentence: d => StageSentence(d), chat: d => StageChat(d), digraph: d => StageDigraph(d), say: d => StageSay(d), syl: d => StageSyl(d),
+  read: d => StageRead(d), talk: d => StageTalk(d), link: d => StageLink(d), sentence: d => StageSentence(d), chat: d => StageChat(d), digraph: d => StageDigraph(d), say: d => StageSay(d), syl: d => StageSyl(d), ctx: d => StageCtx(d),
 };
 function goalBar() {
   const min = Math.floor(todaySec() / 60), goal = state.goal;
@@ -3829,13 +3850,15 @@ function StageSay(res) {
   const letters = Run ? Run.letters : newLetters().map(x => x.L);
   let order, round = 0, earned = 0;
   if (res && res.order) { order = res.order; round = res.round || 0; earned = res.earned || 0; }
+  else if (Run && Run.topic) order = shuffle(fitWords(Run)).slice(0, Run.rounds).map(w => ['@' + w.w, 0]);
   else order = shuffle(letters.flatMap(L => findLetter(L).kws.map((k, i) => [L, i]))).slice(0, Run ? Run.rounds : 6);
   const ROUNDS = order.length;
   const save = r => Resume.save('say', { order, round: r, earned });
   function play() {
     save(round);
     const app = screen('אומרים בקול');
-    const [L, ki] = order[round], x = findLetter(L), kw = x.kws[ki] || x.kws[0];
+    const [L, ki] = order[round], isWord = L[0] === '@', wd = isWord ? findWord(L.slice(1)) : null;
+    const x = isWord ? null : findLetter(L), kw = isWord ? { w: wd.w, e: wd.e, he: wd.he } : (x.kws[ki] || x.kws[0]);
     const lower = state.caseMode === 'lower', shown = lower ? kw.w : kw.w.toUpperCase();
     let misses = 0, done = false;
     const word = h('div', { class: 'word-reveal en hidden' }, shown);
@@ -3851,10 +3874,56 @@ function StageSay(res) {
     } });
     app.append(progressDots(ROUNDS, round),
       h('div', { class: 'prompt' }, g('מה המילה? תגיד', 'מה המילה? תגידי') + ' אותה בקול באנגלית'),
-      h('div', { class: 'say-q' }, h('span', { class: 'say-letter en' }, lower ? L.toLowerCase() : L), h('span', { class: 'emoji' }, kw.e)),
+      h('div', { class: 'say-q' }, isWord ? null : h('span', { class: 'say-letter en' }, lower ? L.toLowerCase() : L), h('span', { class: 'emoji' }, kw.e)),
       h('p', { class: 'sub' }, `${kw.he} · ${g('נסה', 'נסי')} להיזכר לבד, ורק אז רמז`),
       h('div', { class: 'row' }, hint), word, sw, nextBtn);
     enter($('.say-q', app));
+  }
+  play();
+}
+/* =========================================================
+   מילה במשפט (map v7): a word with no picture (and, because, where, sorry...) is found inside a short sentence.
+   The Hebrew sentence says what it means; the child picks the English word, then says it out loud.
+   ========================================================= */
+function StageCtx(res) {
+  const pool = Run && Run.topic ? CTX_WORDS.filter(c => c.topic === Run.topic) : CTX_WORDS;
+  let order, round = 0, earned = 0;
+  if (res && res.order) { order = res.order; round = res.round || 0; earned = res.earned || 0; }
+  else order = shuffle(pool).slice(0, Run ? Run.rounds : 6).map(c => c.w + '|' + c.topic);
+  const ROUNDS = order.length;
+  const save = r => Resume.save('ctx', { order, round: r, earned });
+  function play() {
+    save(round);
+    const app = screen('מילה במשפט');
+    const item = CTX_WORDS.find(c => c.w + '|' + c.topic === order[round]) || pool[0];
+    const others = shuffle(pool.filter(c => c.w !== item.w)).slice(0, 2);
+    const opts = shuffle([item, ...others]);
+    let solved = false; Guard.start();
+    const full = item.s.replace('___', item.w);
+    const blank = h('b', { class: 'ctx-blank' }, '___');
+    const sentEl = h('p', { class: 'ctx-sent en', dir: 'ltr' }, ...item.s.split('___').flatMap((part, i) => i ? [blank, part] : [part]));
+    const extra = h('div');
+    const nextBtn = nextButton(round === ROUNDS - 1, () => { round++; if (round < ROUNDS) return play(); EndScreen('ctx', earned, () => StageCtx()); });
+    const msg = h('p', { class: 'sub' }, g('איזו מילה חסרה? תסתכל', 'איזו מילה חסרה? תסתכלי') + ' על המשפט בעברית.');
+    const choices = h('div', { class: 'choices' }, opts.map(o => {
+      const b = h('button', { class: 'choice en ctx-choice', type: 'button' }, o.w);
+      b.addEventListener('click', () => {
+        if (solved) return;
+        if (o === item) {
+          solved = true; b.classList.add('right'); pop(b); burst(b);
+          blank.textContent = item.w; blank.classList.add('ok'); pop(sentEl);
+          Mastery.rec('K:' + item.w, Guard.misses === 0);
+          msg.textContent = 'נכון! 🎉 ' + g('עכשיו תגיד', 'עכשיו תגידי') + ' את המילה בקול 🎤';
+          Speech.en(full, .75);
+          const sw = sayWordBox(item.w, { show: item.w, onDone: ok => { earned += sayPoints(ok, 'ctx'); nextBtn.classList.remove('hidden'); save(round + 1 < ROUNDS ? round + 1 : round); } });
+          extra.append(sw); enter(sw);
+        } else { b.classList.add('wrong'); shake(b); Guard.miss(); msg.textContent = 'כמעט! ' + g('תקרא', 'תקראי') + ' שוב את המשפט בעברית 🙂'; }
+      });
+      return b;
+    }));
+    app.append(progressDots(ROUNDS, round), h('div', { class: 'prompt' }, ...bi(item.sHe)), sentEl,
+      h('div', { class: 'row' }, h('button', { class: 'btn small secondary', type: 'button', onclick: () => Speech.en(item.s.replace('___', '...'), .75) }, '🔊 להקשיב')), msg, choices, extra, nextBtn);
+    enter(choices);
   }
   play();
 }
@@ -5483,6 +5552,7 @@ const KIND = {
   chat: { icon: '💭', name: 'שיחה', run: () => StageChat() },
   digraph: { icon: '🔤', name: 'צירופי אותיות', run: () => StageDigraph() },
   say: { icon: '🎤', name: 'אומרים בקול', run: () => StageSay() },
+  ctx: { icon: '🧩', name: 'מילה במשפט', run: () => StageCtx() },
   syl: { icon: '🔡', name: 'הברות', run: () => StageSyl() },
   chest: { icon: '🎁', name: 'תיבת הפתעה' },
   learn: { icon: '📚', name: 'לומדים' },
@@ -5614,6 +5684,17 @@ const MAP_BUILT = (() => {
     add({ ...base, kind: 'digraph', pairs: DG_SETS[2], key: 'dg2', title: 'צירופי אותיות: ck ee oo ph' });
     add({ ...base, kind: 'digraph', pairs: [...DG_SETS[1], ...DG_SETS[2]].filter(p => p !== 'ph'), quiz: true, pct: .85, rounds: 10, title: '🏁 בוחן צירופים' });
     add({ ...base, kind: 'chest' }); }
+  // map v7: topics, the words a conversation needs. Each topic: a lesson, say the words from their pictures,
+  // build them, the words with no picture inside a sentence, a quiz and a chest.
+  TOPICS.forEach(t => {
+    const base = { phase: 2, v: 7, letters: [], known: ALL_ABC, level: 3, opts: 4, pct: .75, tag: t.he, key: 'tp-' + t.id, topic: t.id };
+    const pics = t.pic.length, ctx = t.ctx.length;
+    add({ ...base, kind: 'learn', title: 'לומדים: ' + t.he });
+    if (pics >= 4) { add({ ...base, kind: 'say', rounds: 6, pct: .6, title: 'אומרים בקול: ' + t.he }); add({ ...base, kind: 'build', rounds: 6, title: 'בונים מילה: ' + t.he }); }
+    if (ctx >= 3) add({ ...base, kind: 'ctx', rounds: Math.min(8, ctx), title: 'מילה במשפט: ' + t.he });
+    add({ ...base, kind: pics >= 4 ? 'build' : 'ctx', quiz: true, pct: .85, rounds: 8, title: '🏁 בוחן: ' + t.he });
+    add({ ...base, kind: 'chest' });
+  });
   [1, 2, 3].forEach(l => {
     const base = { phase: 3, letters: [], known: ALL_ABC, level: l, opts: 5, pct: .8, tag: `ביטויים ${l}`, key: 't' + l };
     add({ ...base, kind: 'talk' }); add({ ...base, kind: 'talk', key: 't' + l + '-2' }); add({ ...base, kind: 'talk', pct: .9, quiz: true });
@@ -5702,7 +5783,7 @@ function normMap(m) {
   unitMigrate(pass);
   let last = -1; MAP.forEach((s, i) => { if (s.id in pass) last = i; });
   // stations added in map v4/v5 before where the child is count as done; v6 stations do not (new practice)
-  MAP.forEach((s, i) => { if (s.v >= 4 && s.v < 6 && i < last && !(s.id in pass)) pass[s.id] = 1; });
+  MAP.forEach((s, i) => { if (s.v >= 4 && s.v !== 6 && i < last && !(s.id in pass)) pass[s.id] = 1; });
   // a lesson added later before a block the child already started counts as done (no going back to learn what was already practised)
   MAP.forEach((s, i) => { if (s.kind === 'learn' && !(s.id in pass) && MAP[i + 1] && MAP[i + 1].id in pass) pass[s.id] = 1; });
   const at = firstOpen(pass);
@@ -5797,6 +5878,7 @@ function openChest(i) {
 /* Lesson station: learn before practising. Card after card from the game's own content, no points and no wrong answers.
    Reaching the last card passes the station (1 star, so lessons do not count like practice on the leaderboard). */
 function lessonCards(s) {
+  if (s.topic) return topicLesson(s);
   if (s.phase === 1 && s.words) return wordsLesson(s);
   if (s.phase === 1) {
     const cards = s.letters.map(L => letterLesson(findLetter(L), caseOf(s)));
@@ -5805,6 +5887,28 @@ function lessonCards(s) {
     return cards;
   }
   return [];
+}
+// a topic: an opening, its picture words (each said out loud), its sentence words, and for expression: . ? !
+function topicLesson(s) {
+  const t = topicOf(s.topic), pics = fitWords(s).slice(0, 6), ctx = CTX_WORDS.filter(c => c.topic === s.topic).slice(0, 4);
+  const open = { say: () => {}, body: () => [
+    h('div', { class: 'intro-emoji' }, t.e), h('h2', null, ...bi('נושא חדש: ' + t.he)),
+    h('p', null, `בנושא הזה ${g('תלמד', 'תלמדי')} ${t.pic.length + t.ctx.length} מילים. כל מילה ${g('שומעים, אומרים בקול', 'שומעים, אומרים בקול')} ובונים, ובסוף משתמשים בה במשפט.`)] };
+  const pic = w => ({ say: () => Speech.en(w.w, .7), body: () => [
+    h('div', { class: 'ls-words' }, h('button', { class: 'ls-word', type: 'button', onclick: e => { pop(e.currentTarget); Speech.en(w.w, .7); } },
+      h('span', { class: 'emoji' }, w.e), h('span', { class: 'en w' }, fmt(w.w).toUpperCase()), h('span', { class: 'he' }, w.he))),
+    sayWordBox(w.w, { show: fmt(w.w).toUpperCase(), emoji: w.e })] });
+  const sent = c => ({ say: () => Speech.en(c.s.replace('___', c.w), .75), body: () => [
+    h('p', { class: 'prompt' }, ...bi(`המילה ${c.w} = ${c.he}`)),
+    h('p', { class: 'ctx-sent en', dir: 'ltr' }, ...c.s.split('___').flatMap((part, i) => i ? [h('b', null, c.w), part] : [part])),
+    h('p', { class: 'sub' }, c.sHe),
+    sayWordBox(c.w, { show: c.w })] });
+  const marks = { say: () => Speech.en('I am happy. Are you happy? Wow, I am so happy!', .8), body: () => [
+    h('div', { class: 'intro-emoji' }, '❗'), h('h2', null, 'נקודה, סימן שאלה וסימן קריאה'),
+    h('p', { class: 'ctx-sent en', dir: 'ltr' }, 'I am happy.'), h('p', { class: 'sub' }, 'נקודה: אומרים משהו רגיל. הקול יורד בסוף.'),
+    h('p', { class: 'ctx-sent en', dir: 'ltr' }, 'Are you happy?'), h('p', { class: 'sub' }, 'סימן שאלה: שואלים. הקול עולה בסוף.'),
+    h('p', { class: 'ctx-sent en', dir: 'ltr' }, 'I am so happy!'), h('p', { class: 'sub' }, 'סימן קריאה: מתרגשים. אומרים בהתלהבות.')] };
+  return [open, ...pics.map(pic), ...(s.topic === 'feelings' ? [marks] : []), ...ctx.map(sent)];
 }
 // from letters to a word: a short opening, then three short words made only of letters the child knows
 function wordsLesson(s) {

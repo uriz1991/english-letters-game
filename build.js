@@ -9,8 +9,9 @@ const gsap = fs.readFileSync(path.join(root, 'vendor', 'gsap.min.js'), 'utf8');
 const font = fs.readFileSync(path.join(root, 'vendor', 'andika.woff2')).toString('base64');
 const rubikHe = fs.readFileSync(path.join(root, 'vendor', 'rubik-hebrew.woff2')).toString('base64');
 const rubikLat = fs.readFileSync(path.join(root, 'vendor', 'rubik-latin.woff2')).toString('base64');
+const topics = fs.readFileSync(path.join(root, 'src', 'topics.data.js'), 'utf8');
 
-if (!src.includes('/*GSAP_INLINE*/') || !src.includes('/*FONT_B64*/') || !src.includes('/*RUBIK_HE_B64*/') || !src.includes('/*RUBIK_LAT_B64*/')) {
+if (!src.includes('/*GSAP_INLINE*/') || !src.includes('/*FONT_B64*/') || !src.includes('/*RUBIK_HE_B64*/') || !src.includes('/*RUBIK_LAT_B64*/') || !src.includes('/*TOPICS_DATA*/')) {
   throw new Error('placeholders missing in src/index.src.html');
 }
 
@@ -21,7 +22,8 @@ const full = src
   .replace('/*GSAP_INLINE*/', () => gsap)
   .replace('/*FONT_B64*/', () => font)
   .replace('/*RUBIK_HE_B64*/', () => rubikHe)
-  .replace('/*RUBIK_LAT_B64*/', () => rubikLat);
+  .replace('/*RUBIK_LAT_B64*/', () => rubikLat)
+  .replace('/*TOPICS_DATA*/', () => topics);
 
 // Version = short hash of the game itself, so it changes only when the game changes.
 // The date is kept from the last build of the same version, so rebuilding does not look like an update.
