@@ -1835,15 +1835,15 @@ const ITEMS = [
   { id: 'astro', slot: 'top', name: 'חליפת אסטרונאוט', t: 'astro', price: 900 },
   { id: 'goldHoodie', slot: 'top', name: 'קפוצ׳ון זהב', t: 'hoodie', c: '#D8A630', price: 1500 },
   { id: 'robe', slot: 'top', name: 'גלימת מלך', t: 'robe', price: 2000 },
-  { id: 'kippah', slot: 'head', name: 'כיפה', price: 0 },
-  { id: 'kippahKnit', slot: 'head', name: 'כיפה סרוגה', price: 0 },
+  { id: 'kippah', slot: 'head', name: 'כיפה', price: 0, gone: true },
+  { id: 'kippahKnit', slot: 'head', name: 'כיפה סרוגה', price: 0, gone: true },
   { id: 'flower', slot: 'head', name: 'פרח', price: 20, g: 'f' },
   { id: 'bow', slot: 'head', name: 'סרט', price: 20, g: 'f' },
   { id: 'cap', slot: 'head', name: 'כובע מצחייה', price: 30 },
   { id: 'beanie', slot: 'head', name: 'כובע צמר', price: 35 },
   { id: 'chef', slot: 'head', name: 'כובע שף', price: 300 },
   { id: 'phones', slot: 'head', name: 'אוזניות', price: 350 },
-  { id: 'kippahGold', slot: 'head', name: 'כיפה מוזהבת', price: 500 },
+  { id: 'kippahGold', slot: 'head', name: 'כיפה מוזהבת', price: 500, gone: true },
   { id: 'wizard', slot: 'head', name: 'כובע קוסם', price: 700 },
   { id: 'tiara', slot: 'head', name: 'נזר', price: 900, g: 'f' },
   { id: 'gradCap', slot: 'head', name: 'כובע סיום לימודים', price: 1000 },
@@ -1863,6 +1863,10 @@ const ITEMS = [
   { id: 'bgRainbow', slot: 'bg', name: 'קשת', bg: '#DFF1FB', p: 'rainbow', price: 700 },
   { id: 'bgSpace', slot: 'bg', name: 'חלל', bg: '#141A3A', p: 'space', price: 1000 },
   { id: 'bgGold', slot: 'bg', name: 'זהב', bg: '#F3D27A', p: 'gold', price: 1800 },
+  { id: 'bucket', slot: 'head', name: 'כובע טמבל', price: 60 },
+  { id: 'party', slot: 'head', name: 'כובע מסיבה', price: 120 },
+  { id: 'cowboy', slot: 'head', name: 'כובע בוקרים', price: 250 },
+  { id: 'pirate', slot: 'head', name: 'כובע פיראטים', price: 450 },
 ];
 const itemOf = id => ITEMS.find(x => x.id === id);
 const rarity = it => it.price >= 1500 ? '👑 אגדי' : it.price >= 600 ? '💎 נדיר' : it.price >= 150 ? '⭐ מיוחד' : '';
@@ -1946,6 +1950,10 @@ function clayAvatar(o) {
     wizard: () => clay(path('M58 62 Q100 50 142 62 L104 -6 Q98 -10 94 -4 Z'), '#4B3A9C', [58, -8, 84, 70]) + clay(path('M52 60 Q100 46 148 60 Q152 68 146 72 Q100 60 54 72 Q48 68 52 60 Z'), '#3B2D80', [48, 46, 104, 26]) + '<g fill="#F5C842"><circle cx="92" cy="34" r="3"/><circle cx="110" cy="20" r="2.4"/><circle cx="104" cy="46" r="2"/></g>',
     tiara: () => '<path d="M70 50 L78 34 L86 46 L100 26 L114 46 L122 34 L130 50 Q100 42 70 50 Z" fill="#E8C35A" stroke="#C99A2E" stroke-width="1.5"/><circle cx="100" cy="36" r="4" fill="#E86A8E"/><circle cx="80" cy="42" r="2.4" fill="#7CC8F2"/><circle cx="120" cy="42" r="2.4" fill="#7CC8F2"/>',
     gradCap: () => clay(path('M64 60 Q64 40 100 38 Q136 40 136 60 Q100 52 64 60 Z'), '#22242E', [64, 38, 72, 22]) + '<path d="M40 38 L100 20 L160 38 L100 56 Z" fill="#2C2F3B"/><path d="M100 38 L150 46 L150 66" stroke="#F5C842" stroke-width="2.5" fill="none"/><circle cx="150" cy="68" r="4" fill="#F5C842"/>',
+    bucket: () => clay(path('M62 62 Q62 26 100 24 Q138 26 138 62 Z'), '#7FB069', [62, 24, 76, 38]) + clay(path('M46 62 Q100 50 154 62 Q160 72 152 76 Q100 64 48 76 Q40 72 46 62 Z'), '#669A55', [40, 50, 120, 26]),
+    party: () => clay(path('M72 54 L100 -2 L128 54 Q100 46 72 54 Z'), '#E8473A', [72, -2, 56, 56]) + '<path d="M84 30 L116 36 M90 16 L110 20 M78 44 L122 50" stroke="#FFD84D" stroke-width="4" fill="none" stroke-linecap="round"/><circle cx="100" cy="-3" r="7" fill="#FFD84D"/>',
+    cowboy: () => clay(path('M66 54 Q62 16 84 18 Q100 28 116 18 Q138 16 134 54 Z'), '#A86B3C', [62, 16, 76, 38]) + '<path d="M66 46 Q100 40 134 46 L134 53 Q100 47 66 53 Z" fill="#3B2A1E"/>' + clay(path('M30 56 Q100 40 170 56 Q176 64 166 68 Q100 54 34 68 Q24 64 30 56 Z'), '#8C5730', [24, 40, 152, 28]),
+    pirate: () => clay(path('M46 62 Q100 4 154 62 Q100 48 46 62 Z'), '#22242E', [46, 4, 108, 58]) + '<circle cx="100" cy="36" r="7" fill="#F4F2EE"/><circle cx="97.5" cy="35" r="1.6" fill="#22242E"/><circle cx="102.5" cy="35" r="1.6" fill="#22242E"/><path d="M90 46 L110 52 M110 46 L90 52" stroke="#F4F2EE" stroke-width="3" stroke-linecap="round"/>',
     crown: () => clay(path('M62 58 L66 22 L82 40 L100 14 L118 40 L134 22 L138 58 Q100 50 62 58 Z'), '#F2C23A', [62, 14, 76, 44], { lo: .9 }) + '<circle cx="100" cy="44" r="5" fill="#D93A4E"/><circle cx="78" cy="48" r="3.5" fill="#3A7BD9"/><circle cx="122" cy="48" r="3.5" fill="#3AB37A"/><circle cx="66" cy="22" r="3" fill="#FFF2B3"/><circle cx="100" cy="14" r="3" fill="#FFF2B3"/><circle cx="134" cy="22" r="3" fill="#FFF2B3"/>',
   };
   if (o.head && HEAD[o.head]) out.push(HEAD[o.head]());
@@ -1983,7 +1991,13 @@ function avatarEl(id = PID, wearOverride, lookOverride) {
   return h('img', { class: 'avw', src: avatarSrc(l, w), alt: p ? p.name : '', 'data-wear': [w.top, w.head, w.glasses, w.bg].filter(Boolean).join(','), 'data-look': [l.g, l.skin, l.hair, l.hairColor].join(',') });
 }
 const Shop = {
-  get(id = PID) { const d = RAW.get(`p${id}_shop`, null) || {}; return { spent: d.spent || 0, owned: d.owned || [], wear: { top: 'teeO', bg: 'bgCream', ...(d.wear || {}) } }; },
+  get(id = PID) {
+    const d = RAW.get(`p${id}_shop`, null) || {}, gone = x => (itemOf(x) || {}).gone;
+    const owned = d.owned || [], back = owned.filter(gone).reduce((a, x) => a + itemOf(x).price, 0);
+    const wear = { top: 'teeO', bg: 'bgCream', ...(d.wear || {}) };
+    for (const k of Object.keys(wear)) if (gone(wear[k])) delete wear[k];
+    return { spent: Math.max(0, (d.spent || 0) - back), owned: owned.filter(x => !gone(x)), wear };
+  },
   save(d) { store.set('shop', d); },
   coins() { return Math.max(0, state.stars - this.get().spent); },
   open(m = mapState()) { return SHOP_ON && m.at >= SHOP_AT; },
@@ -2029,7 +2043,8 @@ function ShopScreen(tab) {
   const tabs = h('div', { class: 'seg board-tabs', role: 'tablist' }, SHOP_TABS.map(([k, t]) =>
     h('button', { class: k === shopTab ? 'on' : '', role: 'tab', 'aria-selected': String(k === shopTab), onclick: () => ShopScreen(k) }, t)));
   const slots = SHOP_TABS.find(x => x[0] === shopTab)[2];
-  const grid = h('div', { class: 'shop-grid' }, ITEMS.filter(it => slots.includes(it.slot) && fits(it, Look.get().g)).map(it => {
+  const grid = h('div', { class: 'shop-grid' }, ITEMS.filter(it => !it.gone && slots.includes(it.slot) && fits(it, Look.get().g))
+    .sort((x, y) => slots.indexOf(x.slot) - slots.indexOf(y.slot) || x.price - y.price).map(it => {   // hats, then glasses, cheapest first
     const owned = Shop.has(it), on = d.wear[it.slot] === it.id;
     const tryOn = { ...d.wear, [it.slot]: it.id };
     return h('button', { class: 'shop-item' + (owned ? ' own' : '') + (on ? ' on' : '') + (!owned && coins < it.price ? ' far' : ''), type: 'button',
@@ -2440,7 +2455,7 @@ function timerSettings() {
 /* Version update. The build writes the version into the game and into version.json on the site.
    "Check" asks the site for version.json; "update" clears the offline copy and loads the new one.
    Progress lives in localStorage, so updating never touches it. */
-const APP_VERSION = 'c62389ab', APP_BUILT = '29.11.2026 21:08';
+const APP_VERSION = 'f69d500f', APP_BUILT = '29.11.2026 21:38';
 const SITE = 'https://yallabc.com/';
 function updateBox() {
   const fromFile = location.protocol === 'file:';
