@@ -1616,6 +1616,7 @@ function goalBar() {
 function Start() {
   Lock.open = false;
   if (Cloud.possible() && !Cloud.known()) return LoginScreen();
+  if (RAW.get('joinCode', null) && Sync.on()) return JoinInvite();
   if (!PID) return ProfilePicker();
   if (!store.get('intro', false)) {
     // a child who already plays does not need the intro
@@ -2698,7 +2699,10 @@ const Sync = {
       await Cloud.load();
       if (!Cloud.user) return;
       // my request to join a family was approved: this phone moves into it
-      if (FamilyApi.pendingReq() && await FamilyApi.check().catch(() => false)) { toast('👪 אושרת! עכשיו רואים את הילדים של המשפחה.', 5000); renderStars(); return Start(); }
+      if (FamilyApi.pendingReq()) {
+        if (await FamilyApi.check().catch(() => false)) { JoinWatch.stop(); return joinedNotice(); }
+        JoinWatch.start();
+      }
       // the family may have changed on another phone (joined), or the family's parent removed this parent
       const root = await Family.resolve();
       const owner = RAW.get('owner', null);
@@ -3014,6 +3018,44 @@ const FamilyApi = {
     return true;
   },
 };
+/* Waiting to be approved: the game checks every 20 seconds while it is open (for 30 minutes), and again whenever
+   the phone comes back to it. There is no server that could send a notification to a closed game, so when the game
+   is closed the message waits for the next time it opens. */
+const JoinWatch = {
+  timer: null, until: 0, busy: false,
+  start() {
+    if (!FamilyApi.pendingReq()) return;
+    this.until = Date.now() + 30 * 60 * 1000;
+    if (!this.timer) this.timer = setInterval(() => this.tick(), 20000);
+  },
+  stop() { clearInterval(this.timer); this.timer = null; },
+  async tick() {
+    if (!FamilyApi.pendingReq() || Date.now() > this.until) return this.stop();
+    if (!navigator.onLine || this.busy) return;
+    this.busy = true;
+    try { if (await FamilyApi.check()) { this.stop(); joinedNotice(); } } catch (e) {}
+    this.busy = false;
+  },
+};
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible' && FamilyApi.pendingReq()) { JoinWatch.start(); JoinWatch.tick(); }
+});
+function joinedNotice() {
+  renderStars();
+  const body = 'ההורה הראשי אישר אותך. מעכשיו שניכם רואים ומנהלים את אותם ילדים.';
+  // a phone notification only if the parent allowed it and the game is not on the screen right now
+  if (document.visibilityState !== 'visible' && 'Notification' in window && Notification.permission === 'granted') {
+    const opt = { body, icon: 'icon-192.png', tag: 'family-ok' };
+    if ('serviceWorker' in navigator) navigator.serviceWorker.ready.then(r => r.showNotification('👪 אושרת!', opt)).catch(() => {});
+    else try { new Notification('👪 אושרת!', opt); } catch (e) {}
+  }
+  const md = $('#modal'), close = () => { md.hidden = true; md.replaceChildren(); Start(); };
+  const big = h('span', { class: 'sticker' }, '🎉');
+  md.replaceChildren(h('div', { class: 'card', role: 'dialog', 'aria-modal': 'true', id: 'joinedBox' }, big,
+    h('div', { class: 'prompt' }, '👪 אושרת!'), h('p', { class: 'sub' }, body),
+    h('div', { class: 'row' }, h('button', { class: 'btn green', onclick: close }, 'לראות את הילדים ←'))));
+  md.hidden = false; pop(big); burst(big, 22);
+}
 const famErr = e => !navigator.onLine ? 'צריך אינטרנט בשביל זה. נסו שוב כשיש חיבור.' : e && /full/.test(e.message) ? 'אפשר עד 4 הורים נוספים במשפחה.' : 'זה לא הצליח. נסו שוב בעוד רגע.';
 // joining with a code: from the parent area, or right after signing in (before making a child)
 function joinBox(after) {
@@ -3025,10 +3067,17 @@ function joinBox(after) {
       box.replaceChildren(st, h('div', { class: 'row', style: 'justify-content:flex-start' },
         h('button', { class: 'btn small', onclick: async () => {
           st.textContent = '⏳ בודקים...';
-          try { if (await FamilyApi.check()) { toast('👪 אושרת! עכשיו רואים את הילדים של המשפחה.', 5000); renderStars(); return after(); } st.textContent = '⏳ עוד לא אושר. אפשר לבדוק שוב אחר כך, וזה גם נבדק לבד כשפותחים את המשחק.'; }
+          try { if (await FamilyApi.check()) { JoinWatch.stop(); return joinedNotice(); } st.textContent = '⏳ עוד לא אושר. אפשר לבדוק שוב אחר כך, וזה גם נבדק לבד כשפותחים את המשחק.'; }
           catch (e) { st.textContent = famErr(e); }
         } }, '🔄 בדיקה אם אושרתי'),
-        h('button', { class: 'btn secondary small', onclick: async () => { await FamilyApi.cancel(); draw(); } }, 'ביטול הבקשה')));
+        h('button', { class: 'btn secondary small', onclick: async () => { await FamilyApi.cancel(); JoinWatch.stop(); draw(); } }, 'ביטול הבקשה')),
+        'Notification' in window && Notification.permission === 'default' ? h('div', { class: 'row', style: 'justify-content:flex-start' },
+          h('button', { class: 'btn secondary small', onclick: async e => {
+            const b = e.currentTarget;
+            try { await Notification.requestPermission(); } catch (err) {}
+            b.textContent = Notification.permission === 'granted' ? '🔔 נודיע לך כשמאשרים' : '🔕 בלי התראות. ההודעה תופיע כשפותחים את המשחק.'; b.disabled = true;
+          } }, '🔔 להודיע לי כשמאשרים')) : document.createTextNode(''));
+      JoinWatch.start();
       return;
     }
     const inp = h('input', { class: 'text-in', type: 'text', maxlength: '16', autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false', dir: 'ltr', placeholder: 'קוד של 12 תווים', 'aria-label': 'קוד הזמנה' });
@@ -3048,6 +3097,37 @@ function joinBox(after) {
   };
   draw();
   return box;
+}
+// opened from an invite link: one tap asks to join (the family's parent still approves)
+function JoinInvite() {
+  const code = RAW.get('joinCode', null), skip = () => { RAW.del('joinCode'); Start(); };
+  if (Family.co()) { RAW.del('joinCode'); toast('את/ה כבר במשפחה משותפת. כדי לעבור למשפחה אחרת, קודם יוצאים ממנה באזור ההורים.', 6000); return Start(); }
+  endRun();
+  const app = screen('הזמנה למשפחה', false);
+  const msg = h('p', { class: 'sub' });
+  const box = h('div', { class: 'end' });
+  const go = h('button', { class: 'btn green wide' }, '📨 כן, לבקש להצטרף');
+  const later = h('div', { class: 'row' }, h('button', { class: 'link-btn', onclick: skip }, 'לא עכשיו'));
+  go.addEventListener('click', async () => {
+    go.disabled = true; msg.textContent = '⏳ שולחים...';
+    try {
+      const res = await FamilyApi.ask(code);
+      RAW.del('joinCode');
+      if (res === 'sent') {
+        box.replaceChildren(h('div', { class: 'big' }, '⏳'), h('h2', null, 'הבקשה נשלחה!'), joinBox(() => Start()),
+          h('div', { class: 'row' }, h('button', { class: 'btn secondary', onclick: () => Start() }, 'בינתיים למשחק ←')));
+        return;
+      }
+      msg.textContent = { bad: 'ההזמנה לא נמצאה. אולי היא כבר שומשה. מבקשים מההורה ששלח אותה הזמנה חדשה.', old: 'ההזמנה כבר לא בתוקף. מבקשים מההורה ששלח אותה הזמנה חדשה.', self: 'זו הזמנה של המשפחה שלך 🙂', kid: 'זו הזמנה לילד, לא להורה.' }[res];
+      go.classList.add('hidden'); later.replaceChildren(h('button', { class: 'btn secondary', onclick: () => Start() }, 'למשחק ←'));
+    } catch (e) { go.disabled = false; msg.textContent = famErr(e); }
+  });
+  box.append(...[h('div', { class: 'big' }, '👪'), h('h2', null, 'הוזמנת לנהל יחד את הילדים'),
+    h('p', null, 'הורה אחר הזמין אותך למשחק האותיות באנגלית. שולחים בקשה, ההורה ששלח את ההזמנה מאשר אותה, ומאז שניכם רואים ומנהלים את אותם ילדים.'),
+    Profiles.list().length ? h('p', { class: 'hint' }, 'הילדים שכבר יש בחשבון שלך לא יימחקו. הם רק מוסתרים כל עוד את/ה במשפחה המשותפת.') : null,
+    msg, go, later].filter(Boolean));
+  app.append(box);
+  enter(box);
 }
 // parent area: who else manages these children
 function familyBox() {
@@ -3086,16 +3166,18 @@ function familyBox() {
       const inv = FamilyApi.inv();
       if (inv) {
         const until = new Date(inv.exp).toLocaleString('he-IL', { weekday: 'long', hour: '2-digit', minute: '2-digit' });
-        const text = `הזמנה לנהל יחד את משחק האותיות באנגלית 👪\n1. נכנסים לאתר ומתחברים עם חשבון גוגל: ${SITE}\n2. באזור ההורים בוחרים "הצטרפות למשפחה" ומקלידים את הקוד:\n${inv.code}\nהקוד בתוקף עד ${until}.`;
+        const link = `${SITE}#join=${inv.code}`;
+        const text = `הזמנה לנהל איתי יחד את משחק האותיות באנגלית 👪\nלוחצים על הקישור ומתחברים עם חשבון גוגל:\n${link}\nאם הקישור נפתח בתוך וואטסאפ וההתחברות לא עובדת, פותחים אותו בכרום או בספארי.\nההזמנה בתוקף עד ${until}. (הקוד, אם צריך: ${inv.code})`;
         parts.push(h('div', { class: 'fam-inv' },
           h('p', { style: 'margin:6px 0 2px' }, 'קוד ההזמנה:'), h('div', { class: 'fam-code', dir: 'ltr' }, inv.code),
-          h('p', { style: 'margin:2px 0 6px;font-size:13px' }, `בתוקף עד ${until}, לשימוש אחד. אחרי שההורה השני מבקש, הבקשה מופיעה כאן לאישור.`),
+          h('p', { style: 'margin:2px 0 6px;font-size:13px' }, `שולחים את ההזמנה. ההורה השני לוחץ על הקישור, מתחבר עם גוגל, והבקשה שלו מופיעה כאן לאישור. בתוקף עד ${until}, לשימוש אחד.`),
           h('div', { class: 'row', style: 'justify-content:flex-start' },
             h('button', { class: 'btn small', onclick: async () => {
               try { if (navigator.share) { await navigator.share({ text }); return; } } catch (e) { return; }
               try { await navigator.clipboard.writeText(text); toast('ההזמנה הועתקה. אפשר להדביק בוואטסאפ 📋'); } catch (e) { alert(text); }
-            } }, '📤 שליחת ההזמנה'),
-            h('button', { class: 'btn secondary small', onclick: async () => { try { await FamilyApi.invite(); redraw(); } catch (e) { toast(famErr(e)); } } }, 'קוד חדש'))));
+            } }, '📤 שליחה בוואטסאפ'),
+            h('a', { class: 'btn secondary small', id: 'famMail', style: 'text-decoration:none', href: 'mailto:?subject=' + encodeURIComponent('הזמנה למשחק האותיות באנגלית') + '&body=' + encodeURIComponent(text) }, '📧 במייל'),
+            h('button', { class: 'btn secondary small', onclick: async () => { try { await FamilyApi.invite(); redraw(); } catch (e) { toast(famErr(e)); } } }, 'הזמנה חדשה'))));
       } else if (mem.m.length < 4) {
         parts.push(h('p', { style: 'margin:6px 0;font-size:14px' }, 'הורה נוסף יכול לראות ולנהל את הילדים מהחשבון שלו בגוגל. שולחים לו קוד הזמנה, והוא מבקש להצטרף. רק את/ה מאשר/ת ומסיר/ה הורים.'),
           h('div', { class: 'row', style: 'justify-content:flex-start' }, h('button', { class: 'btn small', onclick: async () => { try { await FamilyApi.invite(); redraw(); } catch (e) { toast(famErr(e)); } } }, '➕ להזמין הורה')));
@@ -5705,6 +5787,12 @@ Activity.init();
 PlayTimer.init();
 Clock.init();
 renderStars();
+(() => {
+  const m = /^#join=([a-z0-9]{12})$/i.exec(location.hash || '');
+  if (!m) return;
+  RAW.set('joinCode', m[1].toLowerCase());
+  try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
+})();
 Start();
 afterUpdate();
 Sync.refresh();   // children and progress from the parent's other phones
