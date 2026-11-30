@@ -10,6 +10,8 @@ const font = fs.readFileSync(path.join(root, 'vendor', 'andika.woff2')).toString
 const rubikHe = fs.readFileSync(path.join(root, 'vendor', 'rubik-hebrew.woff2')).toString('base64');
 const rubikLat = fs.readFileSync(path.join(root, 'vendor', 'rubik-latin.woff2')).toString('base64');
 const topics = fs.readFileSync(path.join(root, 'src', 'topics.data.js'), 'utf8');
+const varelaHe = fs.readFileSync(path.join(root, 'vendor', 'varela-hebrew.woff2')).toString('base64');
+const varelaLat = fs.readFileSync(path.join(root, 'vendor', 'varela-latin.woff2')).toString('base64');
 
 if (!src.includes('/*GSAP_INLINE*/') || !src.includes('/*FONT_B64*/') || !src.includes('/*RUBIK_HE_B64*/') || !src.includes('/*RUBIK_LAT_B64*/') || !src.includes('/*TOPICS_DATA*/')) {
   throw new Error('placeholders missing in src/index.src.html');
@@ -23,7 +25,9 @@ const full = src
   .replace('/*FONT_B64*/', () => font)
   .replace('/*RUBIK_HE_B64*/', () => rubikHe)
   .replace('/*RUBIK_LAT_B64*/', () => rubikLat)
-  .replace('/*TOPICS_DATA*/', () => topics);
+  .replace('/*TOPICS_DATA*/', () => topics)
+  .replace('/*VARELA_HE_B64*/', () => varelaHe)
+  .replace('/*VARELA_LAT_B64*/', () => varelaLat);
 
 // Version = short hash of the game itself, so it changes only when the game changes.
 // The date is kept from the last build of the same version, so rebuilding does not look like an update.
