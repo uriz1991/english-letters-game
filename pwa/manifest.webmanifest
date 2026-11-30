@@ -1,7 +1,7 @@
 {
-  "name": "אותיות באנגלית",
-  "short_name": "ABC",
-  "description": "משחק ללימוד האותיות באנגלית לילדים דוברי עברית",
+  "name": "YallABC",
+  "short_name": "YallABC",
+  "description": "משחק ללימוד אנגלית לילדים דוברי עברית",
   "lang": "he",
   "dir": "rtl",
   "start_url": "./",
