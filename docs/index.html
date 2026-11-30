@@ -2,7 +2,7 @@
 <html lang="he" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-lsAbgfRKMpDitFMvVeLJU0sq3EMnOhnzdWsstB8P0LY=' 'sha256-EJCoRxu6Wt6Ay0aQzd8mQnYNxDxEjd6jSKfavhkg168=' https://www.gstatic.com https://apis.google.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; media-src 'self' blob: data:; connect-src 'self' https://*.googleapis.com https://www.gstatic.com; frame-src https://english-letters-game.firebaseapp.com https://accounts.google.com; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-lsAbgfRKMpDitFMvVeLJU0sq3EMnOhnzdWsstB8P0LY=' 'sha256-oqD2MPLuR6vfxhlbexPZwI8p8vVE8LaeEORckmv+9v0=' https://www.gstatic.com https://apis.google.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; media-src 'self' blob: data:; connect-src 'self' https://*.googleapis.com https://www.gstatic.com; frame-src https://english-letters-game.firebaseapp.com https://accounts.google.com; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#FFF8EC">
@@ -1860,13 +1860,13 @@ function wordScore(target, heard) {
 }
 const scoreStars = sc => sc >= 90 ? 3 : sc >= 70 ? 2 : sc >= 45 ? 1 : 0;
 /* Saying the word is part of the exercise, not an extra (the parent asked for this):
-   the round goes on only after a score of 90+ (SAY_PASS). After 3 tries below 90 the child may go on,
+   the round goes on only after a score of 70+ (SAY_PASS). After 3 tries below it the child may go on,
    but the round gives no points (onDone(false)), so the station is not passed without speaking well.
    Silence or a mic error is not a try. With no speech recognition at all (browser, permission, internet,
    or the parent turned it off) the exercise waits until it is fixed: there is nothing to check the child with.
    opts.show: write the word to say (and its picture). opts.onDone(passed): called once. The box also sends a
    "saydone" event (bubbles), for screens that build the box before their own buttons (the lessons). */
-const SAY_PASS = 90, SAY_TRIES = 3;
+const SAY_PASS = 70, SAY_TRIES = 3;   // 70, not 90: a phone mic often hears a child unclearly (the parent asked)
 function sayWordBox(word, opts = {}) {
   const target = opts.show ? h('div', { class: 'say-target' }, '🎤 ' + g('תגיד', 'תגידי') + ':', opts.emoji ? h('span', { class: 'emoji' }, opts.emoji) : null, h('span', { class: 'en w' }, opts.show)) : null;
   const box = h('div', { class: 'speak say-word', 'data-gate': '1', 'data-word': word });
@@ -1883,7 +1883,7 @@ function sayWordBox(word, opts = {}) {
     if (opts.onDone) opts.onDone(passed);
     box.dispatchEvent(new CustomEvent('saydone', { bubbles: true, detail: { passed } }));
   };
-  const msg = h('p', { class: 'speak-msg' }, g('לחץ על 🎤 ותקרא את המילה בקול. כדי להמשיך צריך 90.', 'לחצי על 🎤 ותקראי את המילה בקול. כדי להמשיך צריך 90.'));
+  const msg = h('p', { class: 'speak-msg' }, g(`לחץ על 🎤 ותקרא את המילה בקול. כדי להמשיך צריך ${SAY_PASS}.`, `לחצי על 🎤 ותקראי את המילה בקול. כדי להמשיך צריך ${SAY_PASS}.`));
   const scoreEl = h('div', { class: 'say-score hidden', 'aria-live': 'polite' });
   const model = h('button', { class: 'btn small secondary', type: 'button', onclick: () => Speech.en(word, .7) }, '🔊 איך אומרים');
   const mic = h('button', { class: 'btn small speak-btn', type: 'button' }, '🎤 ' + g('עכשיו אתה', 'עכשיו את'));
@@ -1908,7 +1908,7 @@ function sayWordBox(word, opts = {}) {
     const pass = score >= SAY_PASS, left = SAY_TRIES - tries;
     msg.replaceChildren(...(pass ? ['👏 מצוין! ' + g('אמרת', 'אמרת') + ' בדיוק ', en(fmt(word)), bonus ? ' · ⭐ כוכב בונוס!' : '']
       : done ? ['שמעתי ', en(fmt(said || '?')), '. אפשר להתאמן עוד 🙂']
-      : left > 0 ? ['שמעתי ', en(fmt(said || '?')), `. צריך 90 כדי להמשיך. ${g('תקשיב', 'תקשיבי')} לאיך אומרים ${g('ונסה', 'ונסי')} שוב, ${left === 1 ? 'נשאר ניסיון אחד' : `נשארו ${left} ניסיונות`}.`]
+      : left > 0 ? ['שמעתי ', en(fmt(said || '?')), `. צריך ${SAY_PASS} כדי להמשיך. ${g('תקשיב', 'תקשיבי')} לאיך אומרים ${g('ונסה', 'ונסי')} שוב, ${left === 1 ? 'נשאר ניסיון אחד' : `נשארו ${left} ניסיונות`}.`]
       : ['שמעתי ', en(fmt(said || '?')), '. אפשר להמשיך, אבל בסבב הזה אין נקודות. בפעם הבאה זה יצליח 💪']));
     if (pass) { burst(scoreEl, 12); finish(true); }
     else { if (!done && opts.onMiss) opts.onMiss(); if (!done) Speech.en(word, .7); if (left <= 0) finish(false); }
@@ -2289,7 +2289,12 @@ function Start() {
   if (Family.kid() && PID !== Family.kid() && Profiles.get(Family.kid())) { loadProfile(Family.kid()); renderStars(); }
   if (!PID) return ProfilePicker();
   // a new child, before anything else: start from the beginning, or a short test that finds where to start
-  if (!store.get('placed', false) && !Object.keys(mapState().pass).length && !Resume.get()) return PlacementOffer();
+  if (!store.get('placed', false) && !Resume.get()) {
+    const pm = mapState();
+    if (!Object.keys(pm.pass).length) return PlacementOffer('new');
+    // the map was changed under a child who already plays (new practice before where they were): offer to skip what they know
+    if (behindCount(pm) >= 3) return PlacementOffer('back');
+  }
   if (!store.get('intro', false)) {
     // a child who already plays does not need the intro
     if (Object.keys(mapState().pass).length) store.set('intro', true);
@@ -2331,25 +2336,36 @@ function Intro(then) {
    Placement test (a new child who already knows some English starts where they are, not at A).
    Rule based, no AI, nothing is sent anywhere. It walks the map in order, one unit of letters at a time,
    3 questions a unit: hear a word and pick its capital letter, hear a word and pick its small letter,
-   and say a picture word out loud (the same 90+ check as the map). 2 mistakes in a unit end the test:
+   and say a picture word out loud (the same 70+ check as the map). 2 mistakes in a unit end the test:
    the child starts at that unit, and every unit before it is passed (1 star a station, plus a bonus).
    "I don't know" is a mistake, so guessing is not needed.
    ========================================================= */
 const PLACE_BONUS = 5;   // stars (coins) for every unit the test passes
-function PlacementOffer() {
+// stations before the furthest point the child reached that are not passed (new practice added to the map later)
+const behindCount = m => MAP.slice(m.at, Math.min(m.far, MAP.length)).filter(s => !(s.id in m.pass)).length;
+/* mode 'new': a new child. 'back': a child the map sent back (new stations were added before where they were).
+   'parent': a parent opened it from the parents area, for any child, any time. Nothing passed is ever removed. */
+function PlacementOffer(mode = 'new') {
   endRun();
-  const app = screen('איפה מתחילים?', false);
+  const app = screen(mode === 'new' ? 'איפה מתחילים?' : 'מבחן דילוג', false);
   const name = me().name, asr = Mic.asrOn();
   const big = h('div', { class: 'intro-emoji' }, '🧭');
-  const test = h('button', { class: 'btn green wide', disabled: !asr, onclick: () => PlacementTest() }, `🧭 ${g('הוא', 'היא')} כבר ${g('יודע', 'יודעת')} קצת. בואו נבדוק`);
-  const fresh = h('button', { class: 'btn secondary wide', onclick: () => { store.set('placed', 'new'); Start(); } }, '🌱 מתחילים מההתחלה');
-  app.append(h('div', { class: 'lesson intro' }, big,
-      h('h2', null, `${name} כבר ${g('יודע', 'יודעת')} קצת אנגלית?`),
-      h('p', null, 'מבחן קצר מוצא את התחנה המתאימה במפה, כדי לא לחזור על מה שכבר יודעים. שומעים מילה ובוחרים אות, ואומרים מילה בקול. לוקח בין דקה ל־10 דקות.')),
+  const go = () => { Lock.open = false; PlacementTest(); };   // the child answers alone: the parents area locks
+  const T = {
+    new: [`${name} כבר ${g('יודע', 'יודעת')} קצת אנגלית?`, 'מבחן קצר מוצא את התחנה המתאימה במפה, כדי לא לחזור על מה שכבר יודעים. שומעים מילה ובוחרים אות, ואומרים מילה בקול. לוקח בין דקה ל־10 דקות.',
+      `🧭 ${g('הוא', 'היא')} כבר ${g('יודע', 'יודעת')} קצת. בואו נבדוק`, '🌱 מתחילים מההתחלה', () => { store.set('placed', 'new'); Start(); }],
+    back: [`${name}, הוספנו למפה תרגולים חדשים`, `בגלל זה יש תחנות לפני המקום שאליו ${g('הגעת', 'הגעת')}. אם כבר ${g('יודע', 'יודעת')} אותן, מבחן קצר ידלג עליהן. שום דבר ${g('שעברת', 'שעברת')} לא נמחק.`,
+      '🧭 לבדוק ולדלג', '▶ להמשיך במפה כרגיל', () => { store.set('placed', 'skip'); Start(); }],
+    parent: [`מבחן דילוג ל${name}`, `${name} ${g('עונה', 'עונה')} על כמה שאלות, וכל מה ש${g('הוא', 'היא')} כבר ${g('יודע', 'יודעת')} נפתח במפה. שום דבר שכבר עבר לא נמחק, ואפשר לעשות את המבחן שוב מתי שרוצים. כדאי לתת ל${name} לענות לבד.`,
+      `🧭 ${name} ${g('מתחיל', 'מתחילה')} את המבחן`, '→ חזרה לאזור ההורים', () => ParentArea()],
+  }[mode];
+  const test = h('button', { class: 'btn green wide', disabled: !asr, onclick: go }, T[2]);
+  const other = h('button', { class: 'btn secondary wide', onclick: T[4] }, T[3]);
+  app.append(h('div', { class: 'lesson intro' }, big, h('h2', null, T[0]), h('p', null, T[1])),
     h('div', { class: 'place-btns' }, test,
-      asr ? null : h('p', { class: 'sub' }, !Mic.SR ? '🎤 במבחן אומרים מילים בקול, והדפדפן הזה לא יודע לבדוק דיבור. אפשר לפתוח את המשחק בכרום, או להתחיל מההתחלה.'
-        : '🎤 במבחן אומרים מילים בקול, ובדיקת הדיבור כבויה. אפשר להפעיל אותה באזור ההורים, או להתחיל מההתחלה.'),
-      fresh));
+      asr ? null : h('p', { class: 'sub' }, !Mic.SR ? '🎤 במבחן אומרים מילים בקול, והדפדפן הזה לא יודע לבדוק דיבור. אפשר לפתוח את המשחק בכרום.'
+        : '🎤 במבחן אומרים מילים בקול, ובדיקת הדיבור כבויה. אפשר להפעיל אותה באזור ההורים.'),
+      other));
   enter($('.lesson', app)); pop(big);
 }
 /* The test is a list of parts in the map's order. A part knows its questions and the stations it opens.
@@ -2456,10 +2472,11 @@ function PlacementTest() {
 const unitStations = u => letterPart(u).stations();
 function placeFinish(parts, total) {
   const m = mapState();
-  for (const p of parts) for (const st of p.stations()) if (!(st.id in m.pass)) m.pass[st.id] = 1;
+  let fresh = 0;   // a bonus only for parts that opened something new (a child who already passed them, or a second test, gets none)
+  for (const p of parts) { let got = false; for (const st of p.stations()) if (!(st.id in m.pass)) { m.pass[st.id] = 1; got = true; } if (got) fresh++; }
   saveMap(m);
   store.set('placed', 'test');
-  const bonus = parts.length * PLACE_BONUS;
+  const bonus = fresh * PLACE_BONUS;
   if (bonus) { state.stars += bonus; store.set('stars', state.stars); renderStars(); }
   const at = firstOpen(m.pass), st = stationAt(at), all = parts.length === total;
   const letters = parts.filter(p => p.kind === 'letters').map(p => p.id).join(''), words = parts.filter(p => p.kind === 'words').length;
@@ -3271,6 +3288,7 @@ function ParentArea() {
       h('div', { class: 'row', style: 'justify-content:flex-start;margin-top:10px' },
         h('button', { class: 'btn small', onclick: () => kidReport(r.id) }, '📊 דוח'),
         h('button', { class: 'btn secondary small', onclick: () => ProfileForm(r.id, () => reopenParents('kidsBox')) }, '✏️ עריכה'),
+        h('button', { class: 'btn secondary small', onclick: () => { if (r.id !== PID) { loadProfile(r.id); renderStars(); } PlacementOffer('parent'); } }, '🧭 מבחן דילוג'),
         r.id === PID ? null : h('button', { class: 'btn secondary small', onclick: () => {
           loadProfile(r.id); renderStars(); toast(`עכשיו ${playing}: ${r.avatar} ${r.name}`); Start();
         } }, `▶ ${r.name} ${playing}`)));
@@ -3296,7 +3314,8 @@ function ParentArea() {
     h('div', { class: 'row', style: 'justify-content:flex-start;margin-top:10px' }, h('button', { class: 'btn small', onclick: () => ProfileForm() }, '➕ ילד חדש')),
     ...mine,
     h('div', { class: 'sec-title' }, '⚙️ הטלפון והחשבון'),
-    boardBox(), pinBox, accountBox(), familyBox(), speakSettings(), installHelp(), updateBox(),
+    // a box that does not apply here returns null (append would write the word "null")
+    ...[boardBox(), pinBox, accountBox(), familyBox(), speakSettings(), installHelp(), updateBox()].filter(Boolean),
     h('p', null, 'את הקול שמקריא את המילים הילד בוחר לבד, ב"ההגדרות שלי".'),
     h('p', null, 'הילד מתקדם במפה: כל נושא מתחיל בשיעור, אחריו תרגול ובסוף בוחן. בכפתור "חזרה ושינון" נפתח כל שלב אחרי שהילד הגיע אליו במפה.'),
     h('p', null, 'לכל ילד יש התקדמות משלו. אם יוצאים באמצע סבב, הכפתור הירוק "להמשיך" מחזיר בדיוק לאותו מקום.'),
@@ -3346,7 +3365,7 @@ function timerSettings() {
 /* Version update. The build writes the version into the game and into version.json on the site.
    "Check" asks the site for version.json; "update" clears the offline copy and loads the new one.
    Progress lives in localStorage, so updating never touches it. */
-const APP_VERSION = 'c2a7c70f', APP_BUILT = '30.11.2026 15:40';
+const APP_VERSION = '6fd3dff3', APP_BUILT = '30.11.2026 17:04';
 const SITE = 'https://yallabc.com/';
 function updateBox() {
   const fromFile = location.protocol === 'file:';
@@ -3855,7 +3874,7 @@ function LoginScreen() {
       h('h2', { id: 'wh2' }, 'אומרים בקול. מקבלים ציון.'),
       h('div', { class: 'grid' },
         h('div', { class: 'copy' },
-          h('p', null, 'בכל שיעור הילד אומר את המילה, והמשחק מקשיב ונותן ציון מ־0 עד 100. מ־90 ממשיכים, ועל 90 ראשון מקבלים כוכב בונוס.'),
+          h('p', null, 'בכל שיעור הילד אומר את המילה, והמשחק מקשיב ונותן ציון מ־0 עד 100. מ־70 ממשיכים, ועל 90 ראשון מקבלים כוכב בונוס.'),
           h('p', null, 'ניחוש לא נותן נקודות. נקודות מקבלים רק על תשובה נכונה בניסיון הראשון.')),
         h('div', { class: 'pair' },
           pic('welcome-say.jpg', 'שיעור של האות A: הילד אמר APPLE וקיבל 100', 'tilt-l crop-mid'),
@@ -4290,7 +4309,7 @@ function speakSettings() {
     const cb = h('input', { type: 'checkbox', id: 'asrCb' }); cb.checked = on;
     cb.addEventListener('change', () => { RAW.set('asr', cb.checked); toast(cb.checked ? 'בדיקת ההגייה האוטומטית הופעלה בטלפון הזה.' : 'בדיקת ההגייה כבויה. הקול לא נשלח לשום מקום, ותרגילי הדיבור נעצרים עד שמפעילים אותה שוב.', 5000); });
     box.append(h('label', { for: 'asrCb', class: 'check-row' }, cb, ' בדיקת הגייה אוטומטית'),
-      h('p', { style: 'margin:4px 0 0;font-size:13px' }, 'פועל כברירת מחדל, ואפשר לכבות. כשהוא פועל, הקול של הילד נשלח לשירות זיהוי הדיבור של הדפדפן (בכרום: השרתים של גוגל) כדי לבדוק מה נאמר, ובמקום הקלטה המשחק אומר מה הוא שמע. בשיעורים, ב"מה שמעת?" וב"קוראים מילה" הדיבור הוא חלק מהתרגיל: ממשיכים אחרי ציון 90, ואחרי 3 ניסיונות ממשיכים בלי נקודות. אם מכבים את הבדיקה, התרגילים האלה נעצרים עד שמפעילים אותה שוב. ההגדרה נשמרת רק בטלפון הזה.'));
+      h('p', { style: 'margin:4px 0 0;font-size:13px' }, 'פועל כברירת מחדל, ואפשר לכבות. כשהוא פועל, הקול של הילד נשלח לשירות זיהוי הדיבור של הדפדפן (בכרום: השרתים של גוגל) כדי לבדוק מה נאמר, ובמקום הקלטה המשחק אומר מה הוא שמע. בשיעורים, ב"מה שמעת?" וב"קוראים מילה" הדיבור הוא חלק מהתרגיל: ממשיכים אחרי ציון 70, ואחרי 3 ניסיונות ממשיכים בלי נקודות. אם מכבים את הבדיקה, התרגילים האלה נעצרים עד שמפעילים אותה שוב. ההגדרה נשמרת רק בטלפון הזה.'));
   }
   return box;
 }
