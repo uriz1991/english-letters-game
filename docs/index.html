@@ -2,7 +2,7 @@
 <html lang="he" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-lsAbgfRKMpDitFMvVeLJU0sq3EMnOhnzdWsstB8P0LY=' 'sha256-xZcoTcPwPFVCtOJ+NcJL/rCn/G/CdNjC84NCLmajsZ4=' https://apis.google.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; media-src 'self' blob: data:; connect-src 'self' https://*.googleapis.com https://www.gstatic.com; frame-src https://english-letters-game.firebaseapp.com https://accounts.google.com; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-lsAbgfRKMpDitFMvVeLJU0sq3EMnOhnzdWsstB8P0LY=' 'sha256-gg4hHOiD0iWJiB18YSDF9irwJVXXEGUDqd6tkD/EHQc=' https://apis.google.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; media-src 'self' blob: data:; connect-src 'self' https://*.googleapis.com https://www.gstatic.com; frame-src https://english-letters-game.firebaseapp.com https://accounts.google.com; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#FFF8EC">
@@ -3424,7 +3424,7 @@ function timerSettings() {
 /* Version update. The build writes the version into the game and into version.json on the site.
    "Check" asks the site for version.json; "update" clears the offline copy and loads the new one.
    Progress lives in localStorage, so updating never touches it. */
-const APP_VERSION = '187e1fd4', APP_BUILT = '30.11.2026 18:59';
+const APP_VERSION = '6dd59e5c', APP_BUILT = '30.11.2026 20:27';
 const SITE = 'https://yallabc.com/';
 function updateBox() {
   const fromFile = location.protocol === 'file:';
@@ -3558,6 +3558,33 @@ const Cloud = {
     this.setUser(null);
     Sync.wipeLocal(); for (const k of ['owner', 'fam', 'famReq', 'famInv', 'famKidInv', 'pin', 'pinWait']) RAW.del(k);
     renderStars(); LoginScreen();
+  },
+  /* "Delete everything" (the parent asked for a button rather than an email address): this parent's own space in the
+     account, the game's sign-in record at Google, and everything on this phone.
+     The family's parent: children, parent code, family list, join requests, everyone's-board entries.
+     A parent who joined another family: only their own space (that family's children stay with it; the way in ends
+     with the sign-in record). Invites are never listed by anyone; they end by themselves within a day.
+     Returns 'all', 'data' (the sign-in record stayed: Google wanted a fresh sign-in and it was not given) or throws. */
+  async deleteAll() {
+    if (!navigator.onLine) throw new Error('offline');
+    clearTimeout(Sync.timer); Sync.timer = null;
+    const uid = await this.uid();
+    const del = async path => { try { await Sync.api('DELETE', path); } catch (e) { if (!/\b(403|404)\b/.test(e.message)) throw e; } };
+    const ids = async path => (((await Sync.api('GET', path + '?pageSize=300')) || {}).documents || []).map(d => d.name.split('/').pop());
+    const rows = await Sync.api('POST', ':runQuery', { structuredQuery: { from: [{ collectionId: 'boardOwner' }],
+      where: { fieldFilter: { field: { fieldPath: 'o' }, op: 'EQUAL', value: { stringValue: uid } } }, limit: 300 } });
+    for (const r of rows || []) if (r.document) await Board.remove(r.document.name.split('/').pop());
+    for (const k of await ids(`/parents/${uid}/kids`)) await del(`/parents/${uid}/kids/${k}`);
+    for (const q of await ids(`/parents/${uid}/requests`)) await del(`/parents/${uid}/requests/${q}`);
+    for (const m of ['pin', 'members', 'family']) await del(`/parents/${uid}/meta/${m}`);
+    let gone = false;
+    try { await this.fa.deleteUser(this.auth.currentUser); gone = true; }
+    catch (e) { if (e && e.code === 'auth/requires-recent-login' && await this.reauth()) { try { await this.fa.deleteUser(this.auth.currentUser); gone = true; } catch (x) {} } }
+    if (!gone) try { await this.fa.signOut(this.auth); } catch (e) {}
+    this.setUser(null);
+    Sync.wipeLocal();
+    for (const k of ['owner', 'fam', 'famReq', 'famInv', 'famKidInv', 'pin', 'pinWait', 'bmap', 'bsent', 'bref', 'acct']) RAW.del(k);
+    return gone ? 'all' : 'data';
   },
   redraw() { const b = document.getElementById('acctBox'); if (b && b._draw) b._draw(); },
 };
@@ -3991,6 +4018,21 @@ function welcomeMotion(page) {
 }
 
 const SYNC_TEXT = { saving: '⏳ שומרים בחשבון...', saved: '✅ הכול שמור בחשבון.', offline: '📡 אין אינטרנט. ההתקדמות תישמר בחשבון כשיחזור החיבור.', error: '⚠️ השמירה בחשבון לא הצליחה. ננסה שוב בעוד דקה.' };
+// the parents area's "delete everything": asked twice, because it cannot be undone
+async function deleteAllAsk() {
+  const co = Family.co();
+  if (!confirm(co ? 'למחוק את החשבון שלך מהמשחק? הילדים שבחשבון שלך, ההגדרות וההתחברות יימחקו. הילדים של המשפחה המשותפת נשארים אצל ההורה שהזמין אותך.'
+    : 'למחוק את כל המידע? כל הילדים, ההתקדמות, קוד ההורים, רשימת ההורים במשפחה והרשומות בטבלת האלופים יימחקו מהחשבון ומהטלפון, גם אצל הורים אחרים במשפחה.')) return;
+  if (!confirm('בטוח? אי אפשר לשחזר את המידע אחרי המחיקה.')) return;
+  toast('🗑️ מוחקים...', 15000);
+  try {
+    const r = await Cloud.deleteAll();
+    renderStars(); LoginScreen();
+    toast(r === 'all' ? '✅ כל המידע נמחק, כולל ההתחברות למשחק.' : '✅ המידע נמחק. רשומת ההתחברות נשארה אצל גוגל, כי לא אושרה כניסה מחדש. כדי למחוק גם אותה: מתחברים שוב ולוחצים שוב על מחיקה.', 9000);
+  } catch (e) {
+    toast(e && e.message === 'offline' ? '📡 צריך אינטרנט כדי למחוק את המידע מהחשבון.' : '⚠️ המחיקה נעצרה באמצע. כדאי לנסות שוב כשיש אינטרנט.', 7000);
+  }
+}
 function accountBox() {
   const box = h('div', { class: 'card', id: 'acctBox', style: 'margin:12px 0' });
   box._draw = () => {
@@ -4005,7 +4047,8 @@ function accountBox() {
         h('p', { class: 'sync-st', style: 'margin:6px 0' }, SYNC_TEXT[st] || ''),
         h('div', { class: 'row', style: 'justify-content:flex-start' },
           h('button', { class: 'btn small', onclick: async () => { Sync.setStatus('saving'); await Sync.refresh(); if (!Sync.pending()) Sync.setStatus(navigator.onLine ? 'saved' : 'offline'); } }, '🔄 סנכרון עכשיו'),
-          h('button', { class: 'btn secondary small', onclick: () => Cloud.signOut() }, 'התנתקות')));
+          h('button', { class: 'btn secondary small', onclick: () => Cloud.signOut() }, 'התנתקות')),
+        h('div', { class: 'row', style: 'justify-content:flex-start;margin-top:4px' }, h('button', { class: 'link-btn', style: 'color:var(--red)', onclick: deleteAllAsk }, '🗑️ מחיקת כל המידע')));
     }
     kids.push(h('p', { style: 'margin:8px 0 0;font-size:13px' }, 'כל ילד מתקדם בקצב שלו. ההתקדמות נשמרת בטלפון, כדי שאפשר יהיה לשחק גם בלי אינטרנט, ובחשבון של ההורה.'));
     box.replaceChildren(...kids);
