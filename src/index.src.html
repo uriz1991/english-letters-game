@@ -19,7 +19,8 @@ body.welcome-on header.top,body.welcome-on .top-bar,body.welcome-on #topBar{disp
 .welcome .ltr{direction:ltr;unicode-bidi:isolate;display:inline-block;white-space:nowrap}
 .welcome .bar{display:flex;justify-content:space-between;align-items:center;padding:16px var(--m)}
 .welcome .word{font-weight:900;font-size:24px;letter-spacing:-.02em;direction:ltr}
-.welcome .bar a{font-weight:700;text-decoration:none;color:inherit}
+.welcome .bar a{font-weight:800;text-decoration:none;color:var(--navy);border:3px solid var(--navy);padding:8px 14px;display:inline-flex;align-items:center;gap:6px;min-height:44px}
+.welcome .bar a:hover,.welcome .bar a:focus-visible{background:var(--navy);color:var(--sun)}
 .welcome h1,.welcome h2{margin:0;font-weight:900;letter-spacing:-.04em;font-family:Rubik,system-ui,sans-serif}
 .welcome h1{font-size:clamp(76px,19vw,240px);line-height:.86}
 .welcome h1 .line{display:block;width:max-content}
@@ -484,6 +485,10 @@ canvas.trace{background:#fff;border-radius:20px;box-shadow:0 4px 0 var(--line);t
 .ctx-blank{display:inline-block;min-width:3.2em;border-bottom:4px solid var(--orange,#FF8A1F);color:var(--orange,#FF8A1F)}
 .ctx-blank.ok{min-width:0;border-bottom-color:var(--green,#1f9d55);color:var(--green,#1f9d55)}
 .ctx-choice{font-size:26px}
+.focus-chips{display:flex;flex-wrap:wrap;gap:8px}
+.focus-chip{border:2px solid var(--line,#e6dcc8);background:#fff;border-radius:999px;padding:6px 12px;font:inherit;font-size:15px;cursor:pointer}
+.focus-chip.on{background:var(--blue,#2F6FE0);border-color:var(--blue,#2F6FE0);color:#fff}
+.focus-n{color:var(--muted,#5F6B84);font-size:13px}
 .say-target{display:flex;align-items:center;justify-content:center;gap:10px;margin:0 0 8px;font-size:17px;font-weight:700}
 .say-target .w{font-size:28px;font-weight:800;direction:ltr}
 .say-target .emoji{font-size:30px}
@@ -852,7 +857,7 @@ const store = {
   set(k, v) { RAW.set(`p${PID}_${k}`, v); onKidChange(PID); },
   del(k) { RAW.del(`p${PID}_${k}`); onKidChange(PID); },
 };
-const PROFILE_KEYS = ['intro', 'wrote', 'shop', 'look', 'shopSeen', 'shopToast', 'stars', 'stageStars', 'done', 'case', 'level', 'resume', 'mastery', 'time', 'goalDays', 'stickers', 'goal', 'timerMin', 'timerUse', 'guess', 'map', 'freeBits', 'spoken', 'says'];
+const PROFILE_KEYS = ['intro', 'wrote', 'shop', 'look', 'shopSeen', 'shopToast', 'stars', 'stageStars', 'done', 'case', 'level', 'resume', 'mastery', 'time', 'goalDays', 'stickers', 'goal', 'timerMin', 'timerUse', 'guess', 'map', 'freeBits', 'spoken', 'says', 'focus'];
 
 const state = {
   stars: 0, stageStars: {}, done: {}, caseMode: 'upper', level: 1,
@@ -954,11 +959,22 @@ function runWords(n) {
   const rest = all.filter(w => !weak.includes(w));
   return [...weak, ...shuffle(rest.filter(has)), ...shuffle(rest.filter(w => !has(w)))].slice(0, n);
 }
+// the topics the parent chose for this child (parents area): their words come first in free practice and endless stations
+const focusTopics = () => (store.get('focus', []) || []).filter(id => topicOf(id));
+function focusFirst(list) {
+  const f = focusTopics(); if (!f.length) return list;
+  const inF = w => (TOPIC_OF[w.w.toLowerCase()] || []).some(t => f.includes(t));
+  const a = list.filter(inF);
+  return a.length >= 4 ? [...shuffle(a), ...list.filter(w => !inF(w))] : list;
+}
 function sessionWords() {
+  if (Run && Run.dyn) return focusFirst(fitWords(Run)).slice(0, Run.rounds);
   if (Run) return runWords(Run.rounds);
   // up to 2 words that were hard before come back in every session
   const weak = shuffle(levelWords().filter(w => Mastery.isWeak('W:' + w.w))).slice(0, 2);
-  const base = [...shuffle(levelWords(1)).slice(0, 4), ...shuffle(levelWords(2)).slice(0, 3), ...shuffle(levelWords(3)).slice(0, 1)]
+  const base = (focusTopics().length && !levelWords().every(w => w.w.length <= 3)
+    ? focusFirst(levelWords()).slice(0, 8)
+    : [...shuffle(levelWords(1)).slice(0, 4), ...shuffle(levelWords(2)).slice(0, 3), ...shuffle(levelWords(3)).slice(0, 1)])
     .filter(w => !weak.includes(w));
   weak.forEach((w, i) => base.splice(Math.min(base.length, 2 + i * 3), 0, w));
   return base.slice(0, 8);
@@ -2477,6 +2493,7 @@ function ParentArea() {
     h('div', { class: 'card', id: 'goalBox', style: 'margin:12px 0' },
       h('b', null, '🎯 יעד יומי (דקות)'), h('div', { style: 'margin-top:8px' }, goalSel),
       h('p', { style: 'margin:8px 0 0;font-size:13px' }, 'כשמגיעים ליעד היומי מקבלים מדבקה לאלבום, ויום אחרי יום נבנה רצף 🔥. סופרים רק זמן שבו באמת נוגעים במסך.')),
+    focusSettings(),
     timerSettings(),
     h('div', { class: 'row' }, h('button', { class: 'reset-btn', onclick: resetAll }, `איפוס ההתקדמות של ${p.name}`))] : [];
   const pinBox = h('div', { class: 'card', id: 'pinBox', style: 'margin:12px 0' },
@@ -2497,6 +2514,25 @@ function ParentArea() {
     h('p', null, 'כדאי להפעיל את הקול בטלפון: המשחק מקריא מילים באנגלית. אם אין קול, בדקו שמצב שקט כבוי ושהווליום פתוח.'),
     h('div', { class: 'row' }, h('button', { class: 'btn green wide', onclick: () => Home() }, '🔒 סיום ונעילה')));
   enter(kids);
+}
+// learning topics for this child: what to focus on (free practice and endless stations). The map keeps its order.
+function focusSettings() {
+  const p = me(), on = new Set(store.get('focus', []) || []);
+  const count = h('small', { class: 'focus-n' });
+  const draw = () => { count.textContent = on.size ? `${on.size} נושאים נבחרו` : 'לא נבחר נושא: כל הנושאים באותה מידה'; };
+  const chips = h('div', { class: 'focus-chips' }, TOPICS.map(t => {
+    const b = h('button', { type: 'button', class: 'focus-chip' + (on.has(t.id) ? ' on' : ''), 'aria-pressed': String(on.has(t.id)) }, t.e + ' ' + t.he);
+    b.addEventListener('click', () => {
+      if (on.has(t.id)) on.delete(t.id); else on.add(t.id);
+      store.set('focus', [...on]); b.classList.toggle('on', on.has(t.id)); b.setAttribute('aria-pressed', String(on.has(t.id))); draw();
+    });
+    return b;
+  }));
+  draw();
+  return h('div', { class: 'card', id: 'focusBox', style: 'margin:12px 0' },
+    h('b', null, `📚 נושאי לימוד של ${p.name}`), ' ', count,
+    h('p', { style: 'margin:6px 0 8px;font-size:14px' }, `מסמנים נושאים שחשוב לך ש${p.name} ${g('יתרגל', 'תתרגל')}. בתרגול החופשי ובתחנות "בלי סוף" יופיעו קודם מילים מהנושאים האלה. המפה עצמה נשארת באותו סדר, כדי שההתקדמות תהיה הדרגתית.`),
+    chips);
 }
 function timerSettings() {
   const p = me();
@@ -3012,7 +3048,7 @@ function LoginScreen() {
     b.addEventListener('click', () => { Speech.en(`${L}. ${w}.`, .8); if (G) G.fromTo(b, { rotate: -12, scale: 1.25 }, { rotate: 0, scale: 1, duration: .6, ease: 'back.out(3)' }); }); return b; };
   const pic = (src, alt, cls = '') => h('figure', { class: 'sticker ' + cls }, h('img', { src, alt, loading: 'lazy', decoding: 'async' }));
   const page = h('div', { class: 'welcome' },
-    h('div', { class: 'bar' }, h('span', { class: 'word' }, 'YallABC'), h('a', { href: '#wparents' }, 'להורים')),
+    h('div', { class: 'bar' }, h('span', { class: 'word' }, 'YallABC'), h('a', { href: '#wparents' }, 'להורים ↓')),
     h('section', { class: 'whero', 'aria-labelledby': 'wt' },
       h('h1', { id: 'wt' }, h('span', { class: 'line' }, 'יאללה,'), h('span', { class: 'line ltr' }, say('A', 'Apple'), say('B', 'Ball'), say('C', 'Cat'), '!')),
       h('p', { class: 'lead' }, 'משחק שבו ילדים לומדים אנגלית צעד אחר צעד: אותיות, הברות, מילים ומשפטים. כל מילה גם אומרים בקול.'),
@@ -3886,7 +3922,8 @@ function StageSay(res) {
    The Hebrew sentence says what it means; the child picks the English word, then says it out loud.
    ========================================================= */
 function StageCtx(res) {
-  const pool = Run && Run.topic ? CTX_WORDS.filter(c => c.topic === Run.topic) : CTX_WORDS;
+  const ft = focusTopics(), fpool = CTX_WORDS.filter(c => ft.includes(c.topic));
+  const pool = Run && Run.topic ? CTX_WORDS.filter(c => c.topic === Run.topic) : fpool.length >= 3 ? fpool : CTX_WORDS;
   let order, round = 0, earned = 0;
   if (res && res.order) { order = res.order; round = res.round || 0; earned = res.earned || 0; }
   else order = shuffle(pool).slice(0, Run ? Run.rounds : 6).map(c => c.w + '|' + c.topic);
