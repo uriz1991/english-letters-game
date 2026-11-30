@@ -35,9 +35,33 @@ const d = new Date();
 const two = n => String(n).padStart(2, '0');
 const built = prev && prev.version === version ? prev.built
   : `${two(d.getDate())}.${two(d.getMonth() + 1)}.${d.getFullYear()} ${two(d.getHours())}:${two(d.getMinutes())}`;
-const out = full
+const page = full
   .replace('/*APP_VERSION*/', version)
   .replace('/*APP_BUILT*/', built);
+
+/* Content security policy: the browser runs only our own inline scripts (each one by its exact fingerprint,
+   so injected code does not run), the pinned Firebase library from Google, and Google sign-in.
+   Data goes only to Google's Firebase services. No plugins, and forms are not sent anywhere. */
+const crypto = require('crypto');
+const scriptHashes = [...page.matchAll(/<script>([\s\S]*?)<\/script>/g)]
+  .map(m => `'sha256-${crypto.createHash('sha256').update(m[1].replace(/\r\n?/g, '\n'), 'utf8').digest('base64')}'`);   // the HTML parser turns CRLF into LF before it checks the fingerprint
+const csp = [
+  "default-src 'self'",
+  `script-src 'self' ${scriptHashes.join(' ')} https://www.gstatic.com https://apis.google.com`,
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data: blob:",
+  "font-src 'self' data:",
+  "media-src 'self' blob: data:",
+  "connect-src 'self' https://*.googleapis.com https://www.gstatic.com",
+  "frame-src https://english-letters-game.firebaseapp.com https://accounts.google.com",
+  "worker-src 'self'",
+  "manifest-src 'self'",
+  "object-src 'none'",
+  "base-uri 'self'",
+  "form-action 'none'",
+].join('; ');
+if (!page.includes('<meta charset="utf-8">')) throw new Error('charset meta missing: the security policy has no place');
+const out = page.replace('<meta charset="utf-8">', `<meta charset="utf-8">\n<meta http-equiv="Content-Security-Policy" content="${csp}">\n<meta name="referrer" content="strict-origin-when-cross-origin">`);
 
 // dist/  -> the single file to send over WhatsApp (not committed)
 // docs/  -> served by GitHub Pages (main branch, /docs folder)
