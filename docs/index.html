@@ -2,7 +2,7 @@
 <html lang="he" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-lsAbgfRKMpDitFMvVeLJU0sq3EMnOhnzdWsstB8P0LY=' 'sha256-P9fOLAz1MRVJWyRadZhyD2F4Yn2OPxkuHVrIFIXo6Sc=' https://www.gstatic.com https://apis.google.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; media-src 'self' blob: data:; connect-src 'self' https://*.googleapis.com https://www.gstatic.com; frame-src https://english-letters-game.firebaseapp.com https://accounts.google.com; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-lsAbgfRKMpDitFMvVeLJU0sq3EMnOhnzdWsstB8P0LY=' 'sha256-9/O3l77RG8B68DmZCvXPetv4GyouP4Kt+FjTMUU1xOY=' https://www.gstatic.com https://apis.google.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; media-src 'self' blob: data:; connect-src 'self' https://*.googleapis.com https://www.gstatic.com; frame-src https://english-letters-game.firebaseapp.com https://accounts.google.com; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#FFF8EC">
@@ -572,6 +572,9 @@ canvas.trace{background:#fff;border-radius:20px;box-shadow:0 4px 0 var(--line);t
 </script>
 <script>
 'use strict';
+/* Not inside another site: a page that shows the game in a hidden frame could trick a parent into a tap
+   (clickjacking). The security policy cannot forbid frames from a meta tag, so the game checks it here. */
+if (window.top !== window.self) { document.documentElement.innerHTML = ''; throw new Error('framed'); }
 /* =========================================================
    Data: letters (lvl = game level), levels, words
    ========================================================= */
@@ -3420,7 +3423,7 @@ function timerSettings() {
 /* Version update. The build writes the version into the game and into version.json on the site.
    "Check" asks the site for version.json; "update" clears the offline copy and loads the new one.
    Progress lives in localStorage, so updating never touches it. */
-const APP_VERSION = '8f317a17', APP_BUILT = '30.11.2026 18:48';
+const APP_VERSION = '5b49b259', APP_BUILT = '30.11.2026 18:51';
 const SITE = 'https://yallabc.com/';
 function updateBox() {
   const fromFile = location.protocol === 'file:';

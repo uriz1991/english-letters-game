@@ -559,6 +559,9 @@ canvas.trace{background:#fff;border-radius:20px;box-shadow:0 4px 0 var(--line);t
 <script>/*GSAP_INLINE*/</script>
 <script>
 'use strict';
+/* Not inside another site: a page that shows the game in a hidden frame could trick a parent into a tap
+   (clickjacking). The security policy cannot forbid frames from a meta tag, so the game checks it here. */
+if (window.top !== window.self) { document.documentElement.innerHTML = ''; throw new Error('framed'); }
 /* =========================================================
    Data: letters (lvl = game level), levels, words
    ========================================================= */
