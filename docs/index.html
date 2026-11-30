@@ -2,7 +2,7 @@
 <html lang="he" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-lsAbgfRKMpDitFMvVeLJU0sq3EMnOhnzdWsstB8P0LY=' 'sha256-gg4hHOiD0iWJiB18YSDF9irwJVXXEGUDqd6tkD/EHQc=' https://apis.google.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; media-src 'self' blob: data:; connect-src 'self' https://*.googleapis.com https://www.gstatic.com; frame-src https://english-letters-game.firebaseapp.com https://accounts.google.com; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-lsAbgfRKMpDitFMvVeLJU0sq3EMnOhnzdWsstB8P0LY=' 'sha256-hsgcR2qI53X5fb3iUt8QSD0d3Ssym9TWYDGeTrHi674=' https://apis.google.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; media-src 'self' blob: data:; connect-src 'self' https://*.googleapis.com https://www.gstatic.com; frame-src https://english-letters-game.firebaseapp.com https://accounts.google.com; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#FFF8EC">
@@ -2331,6 +2331,7 @@ function goalBar() {
 /* First screen: a new child gets the short intro, then everyone starts on the map. */
 function Start() {
   Lock.open = false;
+  if (Cloud.possible() && !Cloud.known() && RAW.get('joinCode', null) && RAW.get('joinKid', null)) return KidLink();
   if (Cloud.possible() && !Cloud.known()) return LoginScreen();
   if (RAW.get('joinCode', null) && Sync.on()) return JoinInvite();
   if (Family.kid() && PID !== Family.kid() && Profiles.get(Family.kid())) { loadProfile(Family.kid()); renderStars(); }
@@ -3175,10 +3176,10 @@ function KidDevice() {
   const p = me(), app = screen('המכשיר שלי');
   app.append(h('div', { class: 'end' }, h('div', { class: 'big' }, '📱'),
     h('h2', null, p ? `המשחק של ${p.name}` : 'המשחק שלי'),
-    h('p', null, 'המכשיר הזה מחובר לחשבון הגוגל שלך. ההתקדמות נשמרת לבד, וההורים רואים אותה אצלם.'),
+    h('p', null, Cloud.anon() ? 'המכשיר הזה מחובר אליך דרך ההורים. ההתקדמות נשמרת לבד, וההורים רואים אותה אצלם.' : 'המכשיר הזה מחובר לחשבון הגוגל שלך. ההתקדמות נשמרת לבד, וההורים רואים אותה אצלם.'),
     h('p', { class: 'sub' }, 'החלפת ילד, טיימר והגדרות של הורים נעשים בטלפון של ההורים.'),
     h('div', { class: 'row' }, h('button', { class: 'btn green', onclick: () => Home() }, 'חזרה למשחק ←')),
-    h('div', { class: 'row' }, h('button', { class: 'link-btn', onclick: () => Cloud.signOut() }, 'התנתקות'))));
+    Cloud.anon() ? null : h('div', { class: 'row' }, h('button', { class: 'link-btn', onclick: () => Cloud.signOut() }, 'התנתקות'))));
 }
 function ParentGate(then, cancel, mode) {
   if (Family.kid()) return KidDevice();
@@ -3424,7 +3425,7 @@ function timerSettings() {
 /* Version update. The build writes the version into the game and into version.json on the site.
    "Check" asks the site for version.json; "update" clears the offline copy and loads the new one.
    Progress lives in localStorage, so updating never touches it. */
-const APP_VERSION = '6dd59e5c', APP_BUILT = '30.11.2026 20:27';
+const APP_VERSION = 'a7c20f71', APP_BUILT = '30.11.2026 21:52';
 const SITE = 'https://yallabc.com/';
 function updateBox() {
   const fromFile = location.protocol === 'file:';
@@ -3528,6 +3529,24 @@ const Cloud = {
       return false;
     }
   },
+  // a child's own phone, from the parent's link or code: a sign-in with no account (Firebase "anonymous").
+  // By itself it gives nothing: the parent approves once, and then this phone sees only that one child.
+  async signInAnon() {
+    this.err = '';
+    try {
+      await this.load();
+      const r = await this.fa.signInAnonymously(this.auth);
+      this.setUser(r.user);
+      return true;
+    } catch (e) {
+      const c = (e && e.code) || '';
+      this.err = c === 'auth/admin-restricted-operation' || c === 'auth/operation-not-allowed' ? 'הכניסה בלי חשבון עוד לא פעילה. אפשר בינתיים להיכנס עם חשבון גוגל.'
+        : !navigator.onLine || c === 'auth/network-request-failed' ? 'צריך אינטרנט כדי להתחבר בפעם הראשונה.'
+        : `הכניסה לא הצליחה (${c || 'שגיאה'}). נסו שוב.`;
+      return false;
+    }
+  },
+  anon() { const u = (this.auth && this.auth.currentUser) || this.user; return !!(u && u.isAnonymous); },
   // "forgot the parent code": the same Google account signs in again (another account is refused)
   async reauth() {
     this.err = '';
@@ -3953,7 +3972,8 @@ function LoginScreen() {
       h('h1', { id: 'wt' }, h('span', { class: 'line' }, 'יאללה,'), h('span', { class: 'line ltr' }, say('A', 'Apple'), say('B', 'Ball'), say('C', 'Cat'), '!')),
       h('p', { class: 'lead' }, 'משחק שבו ילדים לומדים אנגלית צעד אחר צעד: אותיות, הברות, מילים ומשפטים. כל מילה גם אומרים בקול.'),
       h('div', { class: 'login-card' }, b1, e1),
-      h('p', { class: 'small' }, 'ההורה נכנס פעם אחת. הילדים משחקים בלי סיסמה. ', h('b', null, 'בלי פרסומות ובלי מעקב.')),
+      h('p', { class: 'small' }, 'ההורה נכנס פעם אחת ומוסיף את הילדים. לילדים לא צריך חשבון. ', h('b', null, 'בלי פרסומות ובלי מעקב.')),
+      h('p', { class: 'small' }, h('button', { class: 'link-btn', type: 'button', style: 'color:inherit;text-decoration:underline', onclick: kidCodeAsk }, '🧒 ילד עם קוד מההורים? כניסה כאן')),
       h('div', { class: 'kid' }, h('img', { src: kidSrc, alt: 'הדמות של ילד במשחק, עם כתר וחולצת גיבור' }))),
     h('section', { class: 's navy', 'aria-labelledby': 'wh1' },
       h('h2', { id: 'wh1' }, 'כל יום, עוד תחנה במפה.'),
@@ -4070,7 +4090,11 @@ function inviteCode() {
   return out.join('');
 }
 const FamilyApi = {
-  me() { const u = (Cloud.auth && Cloud.auth.currentUser) || Cloud.user; return { name: String((u && u.displayName) || '').slice(0, 60), email: (u && u.email) || '' }; },
+  me() {
+    const u = (Cloud.auth && Cloud.auth.currentUser) || Cloud.user;
+    if (u && u.isAnonymous) return { name: 'הטלפון של הילד (בלי חשבון גוגל)', email: '' };
+    return { name: String((u && u.displayName) || '').slice(0, 60), email: (u && u.email) || '' };
+  },
   arr(x) { return ((x && x.arrayValue && x.arrayValue.values) || []).map(v => v.stringValue || ''); },
   async members(uid) {
     const d = await Sync.api('GET', `/parents/${uid}/meta/members`), f = (d && d.fields) || {};
@@ -4216,7 +4240,8 @@ document.addEventListener('visibilitychange', () => {
 });
 function joinedNotice() {
   renderStars();
-  const body = Family.kid() ? 'ההורה אישר! מעכשיו ההתקדמות שלך נשמרת בחשבון שלך, מכל מכשיר.' : 'ההורה הראשי אישר אותך. מעכשיו שניכם רואים ומנהלים את אותם ילדים.';
+  const body = Family.kid() && Cloud.anon() ? 'ההורה אישר! הטלפון הזה מחובר אליך, וההתקדמות נשמרת גם אצל ההורים.'
+    : Family.kid() ? 'ההורה אישר! מעכשיו ההתקדמות שלך נשמרת בחשבון שלך, מכל מכשיר.' : 'ההורה הראשי אישר אותך. מעכשיו שניכם רואים ומנהלים את אותם ילדים.';
   // a phone notification only if the parent allowed it and the game is not on the screen right now
   if (document.visibilityState !== 'visible' && 'Notification' in window && Notification.permission === 'granted') {
     const opt = { body, icon: 'icon-192.png', tag: 'family-ok' };
@@ -4276,8 +4301,8 @@ function joinBox(after) {
 }
 // opened from an invite link: one tap asks to join (the family's parent still approves)
 function JoinInvite() {
-  const code = RAW.get('joinCode', null), skip = () => { RAW.del('joinCode'); Start(); };
-  if (Family.co()) { RAW.del('joinCode'); toast('את/ה כבר במשפחה משותפת. כדי לעבור למשפחה אחרת, קודם יוצאים ממנה באזור ההורים.', 6000); return Start(); }
+  const code = RAW.get('joinCode', null), skip = () => { RAW.del('joinCode'); RAW.del('joinKid'); Start(); };
+  if (Family.co()) { RAW.del('joinCode'); RAW.del('joinKid'); toast('את/ה כבר במשפחה משותפת. כדי לעבור למשפחה אחרת, קודם יוצאים ממנה באזור ההורים.', 6000); return Start(); }
   endRun();
   const app = screen('הזמנה למשפחה', false);
   const msg = h('p', { class: 'sub' });
@@ -4288,7 +4313,7 @@ function JoinInvite() {
     go.disabled = true; msg.textContent = '⏳ שולחים...';
     try {
       const res = await FamilyApi.ask(code);
-      RAW.del('joinCode');
+      RAW.del('joinCode'); RAW.del('joinKid');
       if (res === 'sent') {
         box.replaceChildren(h('div', { class: 'big' }, '⏳'), h('h2', null, 'הבקשה נשלחה!'), joinBox(() => Start()),
           h('div', { class: 'row' }, h('button', { class: 'btn secondary', onclick: () => Start() }, 'בינתיים למשחק ←')));
@@ -4312,6 +4337,55 @@ function JoinInvite() {
   }).catch(() => {});
   app.append(box);
   enter(box);
+}
+/* A link (or a code) from a parent, opened on a child's own phone. No Google account: one tap signs this phone in with
+   no account and asks the parent, who approves once in the parents area. From then on the phone stays linked to that
+   child only (no parents area, no other children). A parent's invite still needs a Google account. */
+function KidLink() {
+  endRun();
+  const app = screen('הזמנה למשחק', false);
+  const msg = h('p', { class: 'sub' });
+  const box = h('div', { class: 'end' });
+  const go = h('button', { class: 'btn green wide' }, '▶ כניסה למשחק');
+  const other = h('div', { class: 'row' }, h('button', { class: 'link-btn', onclick: () => LoginScreen() }, 'יש לי חשבון גוגל, או שאני הורה'));
+  const undo = async () => { try { await Cloud.fa.signOut(Cloud.auth); } catch (e) {} Cloud.setUser(null); };
+  go.addEventListener('click', async () => {
+    go.disabled = true; msg.textContent = '⏳ מתחברים...';
+    if (!await Cloud.signInAnon()) { go.disabled = false; msg.textContent = Cloud.err; return; }
+    const code = String(RAW.get('joinCode', '') || '').trim().toLowerCase().replace(/[^a-z0-9]/g, '');
+    let k;
+    try { k = await FamilyApi.peek(code); } catch (e) { k = undefined; }
+    if (!k) {
+      await undo();
+      if (k === null) { msg.textContent = 'זו הזמנה להורה. הורים נכנסים עם חשבון גוגל.'; go.classList.add('hidden'); return; }
+      RAW.del('joinCode'); RAW.del('joinKid'); go.disabled = false;
+      msg.textContent = navigator.onLine ? 'הקישור או הקוד לא נמצאו, או שכבר השתמשו בהם. מבקשים מההורים חדש.' : 'צריך אינטרנט כדי להתחבר בפעם הראשונה.';
+      return;
+    }
+    try {
+      const res = await FamilyApi.ask(code);
+      RAW.del('joinCode'); RAW.del('joinKid');
+      if (res === 'sent') {
+        box.replaceChildren(h('div', { class: 'big' }, '⏳'), h('h2', null, 'מחכים שההורה יאשר'),
+          h('p', null, 'ההורה מאשר באזור ההורים שלו. מיד אחרי האישור המשחק נפתח כאן, ומאז הטלפון הזה מחובר אליך.'), joinBox(() => Start()));
+        return;
+      }
+      await undo();
+      go.disabled = false;
+      msg.textContent = { bad: 'הקישור לא נמצא. מבקשים מההורים קישור חדש.', old: 'הקישור כבר לא בתוקף. מבקשים מההורים קישור חדש.' }[res] || 'זה לא הצליח. נסו שוב.';
+    } catch (e) { await undo(); go.disabled = false; msg.textContent = famErr(e); }
+  });
+  box.append(h('div', { class: 'big' }, '🧒'), h('h2', null, 'קיבלת הזמנה ל־YallABC!'),
+    h('p', null, 'לוחצים "כניסה למשחק", וההורה שלך מאשר פעם אחת. לא צריך חשבון ולא סיסמה.'), msg, go, other);
+  app.append(box);
+  enter(box);
+}
+// the entry page: a child who got a code from the parents (an iPhone with the game on the home screen opens no links)
+function kidCodeAsk() {
+  const c = prompt('הקוד מההורים (12 אותיות ומספרים):');
+  if (!c) return;
+  RAW.set('joinCode', c.trim().toLowerCase().replace(/[^a-z0-9]/g, '')); RAW.set('joinKid', 1);
+  KidLink();
 }
 // parent area: who else manages these children
 function familyBox() {
@@ -4363,11 +4437,11 @@ function familyBox() {
             try { await FamilyApi.unlinkKid(p.id); toast('נותק.'); redraw(); } catch (e) { toast(famErr(e)); }
           } }, 'ניתוק'));
         if (kinv) {
-          const link = `${SITE}#join=${kinv.code}`;
-          const text = `${p.name}, זה הקישור שלך למשחק YallABC 🧒\nלוחצים עליו ומתחברים עם חשבון הגוגל שלך:\n${link}`;
-          return h('div', { class: 'fam-inv' }, h('p', { style: 'margin:6px 0 2px' }, '🔗 קישור לחשבון הגוגל של ', h('b', null, p.name), ':'),
+          const link = `${SITE}#kid=${kinv.code}`;
+          const text = `${p.name}, זה הקישור שלך למשחק YallABC 🧒\nפותחים אותו בטלפון שלך ולוחצים "כניסה למשחק". לא צריך חשבון:\n${link}\n\nבאייפון, אם המשחק כבר במסך הבית: פותחים אותו, לוחצים "יש לי קוד מההורים" ומקלידים:\n${kinv.code}`;
+          return h('div', { class: 'fam-inv' }, h('p', { style: 'margin:6px 0 2px' }, '📱 קישור לטלפון של ', h('b', null, p.name), ' (הקוד: ', h('b', { dir: 'ltr' }, kinv.code), '):'),
             h('div', { class: 'fam-code', dir: 'ltr', style: 'font-size:15px;letter-spacing:0' }, link),
-            h('p', { style: 'margin:2px 0 6px;font-size:13px' }, 'פותחים את הקישור במכשיר של הילד ומתחברים עם הגוגל שלו. הבקשה מופיעה כאן לאישור. לשימוש אחד, 24 שעות.'),
+            h('p', { style: 'margin:2px 0 6px;font-size:13px' }, 'הילד פותח את הקישור בטלפון שלו ולוחץ "כניסה למשחק". באייפון שבו המשחק כבר במסך הבית מקלידים את הקוד. הבקשה מופיעה כאן לאישור. לשימוש אחד, 24 שעות.'),
             h('div', { class: 'row', style: 'justify-content:flex-start' },
               h('button', { class: 'btn small', onclick: async () => {
                 try { if (navigator.share) { await navigator.share({ text }); return; } } catch (e) { return; }
@@ -4376,10 +4450,10 @@ function familyBox() {
               h('a', { class: 'btn secondary small', style: 'text-decoration:none', href: 'mailto:?subject=' + encodeURIComponent('הקישור שלך למשחק האותיות') + '&body=' + encodeURIComponent(text) }, '📧 במייל')));
         }
         return h('div', { class: 'fam-row' }, h('span', null, '🧒 ', h('b', null, p.name)),
-          h('button', { class: 'btn secondary small', 'data-kid': p.id, onclick: async () => { try { await FamilyApi.invite(p.id); redraw(); } catch (e) { toast(famErr(e)); } } }, '🔗 לחבר לגוגל'));
+          h('button', { class: 'btn secondary small', 'data-kid': p.id, onclick: async () => { try { await FamilyApi.invite(p.id); redraw(); } catch (e) { toast(famErr(e)); } } }, '📱 קישור לטלפון שלו/ה'));
       });
-      if (kidRows.length) parts.push(h('p', { style: 'margin:14px 0 4px' }, h('b', null, '🧒 ילדים עם חשבון גוגל משלהם')),
-        h('p', { style: 'margin:0 0 6px;font-size:13px' }, 'ילד עם חשבון גוגל משלו משחק מהמכשיר שלו ורואה רק את עצמו. ההתקדמות שלו נשמרת גם אצלך. לילד מתחת לגיל 13 ייתכן שגוגל יבקש ממך לאשר את הכניסה באפליקציית Family Link.'),
+      if (kidRows.length) parts.push(h('p', { style: 'margin:14px 0 4px' }, h('b', null, '📱 הטלפון של הילד')),
+        h('p', { style: 'margin:0 0 6px;font-size:13px' }, 'לילד יש טלפון או טאבלט? שולחים לו קישור פעם אחת ומאשרים כאן. מאז הוא משחק מהמכשיר שלו, רואה רק את עצמו, וההתקדמות נשמרת גם אצלך. לא צריך לו חשבון גוגל.'),
         ...kidRows);
       const inv = FamilyApi.inv();
       if (inv) {
@@ -7285,9 +7359,11 @@ PlayTimer.init();
 Clock.init();
 renderStars();
 (() => {
-  const m = /^#join=([a-z0-9]{12})$/i.exec(location.hash || '');
+  // #join= a parent's invite (signs in with Google). #kid= a link for a child's own phone (no account needed)
+  const m = /^#(join|kid)=([a-z0-9]{12})$/i.exec(location.hash || '');
   if (!m) return;
-  RAW.set('joinCode', m[1].toLowerCase());
+  RAW.set('joinCode', m[2].toLowerCase());
+  if (m[1].toLowerCase() === 'kid') RAW.set('joinKid', 1); else RAW.del('joinKid');
   try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
 })();
 Start();
