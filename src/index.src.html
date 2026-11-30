@@ -494,6 +494,10 @@ canvas.trace{background:#fff;border-radius:20px;box-shadow:0 4px 0 var(--line);t
 .say-q .say-letter{font-size:72px;font-weight:800;line-height:1;color:var(--ink)}
 .say-q .emoji{font-size:76px;line-height:1}
 .syl-q{text-align:center;font-size:64px;font-weight:800;margin:14px 0 6px}
+.syl-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:12px 0;direction:ltr}
+.syl-cell{background:var(--card);border-radius:14px;box-shadow:0 3px 0 var(--line);padding:6px 4px;text-align:center;display:flex;flex-direction:column;align-items:center}
+.syl-cell b{font-size:24px}
+.syl-cell .syl-he{font-size:26px;line-height:1.3}
 .syl-he{font-family:'Noto Sans Hebrew','Arial Hebrew',Arial,sans-serif;font-size:44px}
 .ctx-sent{text-align:center;font-size:28px;font-weight:700;margin:12px 0 6px}
 .ctx-blank{display:inline-block;min-width:3.2em;border-bottom:4px solid var(--orange,#FF8A1F);color:var(--orange,#FF8A1F)}
@@ -1298,13 +1302,13 @@ function wordScore(target, heard) {
 }
 const scoreStars = sc => sc >= 90 ? 3 : sc >= 70 ? 2 : sc >= 45 ? 1 : 0;
 /* Saying the word is part of the exercise, not an extra (the parent asked for this):
-   the round goes on only after a score of 70+ (SAY_PASS). After 3 tries below it the child may go on,
+   the round goes on only after a score of 50+ (SAY_PASS). After 3 tries below it the child may go on,
    but the round gives no points (onDone(false)), so the station is not passed without speaking well.
    Silence or a mic error is not a try. With no speech recognition at all (browser, permission, internet,
    or the parent turned it off) the exercise waits until it is fixed: there is nothing to check the child with.
    opts.show: write the word to say (and its picture). opts.onDone(passed): called once. The box also sends a
    "saydone" event (bubbles), for screens that build the box before their own buttons (the lessons). */
-const SAY_PASS = 70, SAY_TRIES = 3;   // 70, not 90: a phone mic often hears a child unclearly (the parent asked)
+const SAY_PASS = 50, SAY_TRIES = 3;   // 50, not 90: a phone mic often hears a child unclearly (the parent asked, twice)
 function sayWordBox(word, opts = {}) {
   const target = opts.show ? h('div', { class: 'say-target' }, '🎤 ' + g('תגיד', 'תגידי') + ':', opts.emoji ? h('span', { class: 'emoji' }, opts.emoji) : null, h('span', { class: 'en w' }, opts.show)) : null;
   const box = h('div', { class: 'speak say-word', 'data-gate': '1', 'data-word': word });
@@ -1794,7 +1798,7 @@ function Intro(then) {
    Placement test (a new child who already knows some English starts where they are, not at A).
    Rule based, no AI, nothing is sent anywhere. It walks the map in order, one unit of letters at a time,
    3 questions a unit: hear a word and pick its capital letter, hear a word and pick its small letter,
-   and say a picture word out loud (the same 70+ check as the map). 2 mistakes in a unit end the test:
+   and say a picture word out loud (the same 50+ check as the map). 2 mistakes in a unit end the test:
    the child starts at that unit, and every unit before it is passed (1 star a station, plus a bonus).
    "I don't know" is a mistake, so guessing is not needed.
    ========================================================= */
@@ -1830,7 +1834,7 @@ function PlacementOffer(mode = 'new') {
    Step 2 adds after the letters: words of levels 1-3 (read a word and pick its picture, pick the word of a
    picture, say a picture word) and the letter pairs (sh, ch, th...: hear a word, pick its pair, say a word). */
 let placeQ = null;   // the question on screen (the tests read its answer from here)
-const PART_NAMES = { letters: 'אותיות', words: 'מילים', digraphs: 'צירופי אותיות' };
+const PART_NAMES = { letters: 'אותיות', syllables: 'הברות', words: 'מילים', digraphs: 'צירופי אותיות' };
 const pick4 = (ans, pool) => shuffle([ans, ...shuffle(pool.filter(x => x !== ans)).slice(0, 3)]);
 function letterPart(u) {
   const keys = [u === 'YZ' ? 'YZ-u' : u, u + '-w', u.toLowerCase()];
@@ -1870,7 +1874,18 @@ function digraphPart() {
     return [q(ws[0]), q(ws[1]), { kind: 'say', word: ws[2].w, emoji: ws[2].e, he: ws[2].he }];
   } };
 }
-const PLACE_PARTS = () => [...UNITS.map(letterPart), ...[1, 2, 3].map(wordsPart), digraphPart()];
+// syllables (map v8, after all the letters): English syllable -> Hebrew, Hebrew -> English. One Hebrew form each
+// (BU sounds like BA, so U's patach syllables are left out here, they would be two right answers)
+function sylPart() {
+  return { id: 'syl', kind: 'syllables', stations: () => MAP.filter(s => /^syl-/.test(s.key)), questions() {
+    const seen = new Set(), pool = CAP_VOWELS.split('').flatMap(V => sylPool(ALL_ABC, [V])).filter(p => !seen.has(p.he) && seen.add(p.he));
+    const [a, b, c] = shuffle(pool);
+    const toHe = x => ({ kind: 'choice', prompt: 'איך קוראים את זה בעברית?', big: x.en, heOpts: true, options: pick4(x, pool).map(p => ({ val: p, label: p.he })), ans: x, rec: 'S:' + x.en, wrong: [en(x.en), ' נקראת ', x.he, '. ממשיכים 🙂'] });
+    const toEn = x => ({ kind: 'choice', prompt: 'איך כותבים את זה באנגלית?', bigHe: x.he, options: pick4(x, pool).map(p => ({ val: p, label: p.en })), ans: x, rec: 'S:' + x.en, wrong: [x.he + ' כותבים ', en(x.en), '. ממשיכים 🙂'] });
+    return [toHe(a), toEn(b), toHe(c)];
+  } };
+}
+const PLACE_PARTS = () => [...UNITS.map(letterPart), sylPart(), ...[1, 2, 3].map(wordsPart), digraphPart()];
 function PlacementTest() {
   if (!canPlay()) return;
   endRun();
@@ -1906,7 +1921,7 @@ function PlacementTest() {
     const say = q.hear ? () => Speech.en(q.hear, .7) : null;
     const msg = h('p', { class: 'sub' }, say ? g('לחץ', 'לחצי') + ' על התמונה כדי לשמוע שוב' : q.he || '');
     // whole words are wide: they get the row of word buttons; letters and pictures the square grid
-    const buttons = q.options.map(o => h('button', { class: (q.words ? 'opt en' : 'choice' + (q.pics ? '' : ' en')) + ' place-opt', type: 'button', 'aria-label': o.label }, o.label));
+    const buttons = q.options.map(o => h('button', { class: (q.words ? 'opt en' : 'choice' + (q.pics ? '' : q.heOpts ? ' syl-he' : ' en')) + ' place-opt', type: 'button', 'aria-label': o.label }, o.label));
     const box = h('div', { class: q.words ? 'opts row-opts' : 'choices' + (q.pics ? ' pics' : '') }, buttons);
     const choose = o => {
       if (answered) return;
@@ -1918,7 +1933,7 @@ function PlacementTest() {
       after(ok, ok ? 700 : 1500);
     };
     buttons.forEach((b, k) => b.addEventListener('click', () => choose(q.options[k].val)));
-    const shown = say ? speakerPic(q.pic, say) : q.pic ? h('div', { class: 'say-q' }, h('span', { class: 'emoji' }, q.pic)) : h('div', { class: 'place-word en' }, q.big);
+    const shown = say ? speakerPic(q.pic, say) : q.pic ? h('div', { class: 'say-q' }, h('span', { class: 'emoji' }, q.pic)) : q.bigHe ? h('div', { class: 'syl-q syl-he' }, q.bigHe) : h('div', { class: 'place-word en' }, q.big);
     app.append(head, h('div', { class: 'prompt' }, q.prompt), shown, msg, box,
       h('div', { class: 'row' }, h('button', { class: 'btn small secondary', type: 'button', onclick: () => choose(null) }, '🤷 ' + g('לא יודע', 'לא יודעת'))), stop);
     enter(box);
@@ -3332,7 +3347,7 @@ function LoginScreen() {
       h('h2', { id: 'wh2' }, 'אומרים בקול. מקבלים ציון.'),
       h('div', { class: 'grid' },
         h('div', { class: 'copy' },
-          h('p', null, 'בכל שיעור הילד אומר את המילה, והמשחק מקשיב ונותן ציון מ־0 עד 100. מ־70 ממשיכים, ועל 90 ראשון מקבלים כוכב בונוס.'),
+          h('p', null, 'בכל שיעור הילד אומר את המילה, והמשחק מקשיב ונותן ציון מ־0 עד 100. מ־50 ממשיכים, ועל 90 ראשון מקבלים כוכב בונוס.'),
           h('p', null, 'ניחוש לא נותן נקודות. נקודות מקבלים רק על תשובה נכונה בניסיון הראשון.')),
         h('div', { class: 'pair' },
           pic('welcome-say.jpg', 'שיעור של האות A: הילד אמר APPLE וקיבל 100', 'tilt-l crop-mid'),
@@ -3767,7 +3782,7 @@ function speakSettings() {
     const cb = h('input', { type: 'checkbox', id: 'asrCb' }); cb.checked = on;
     cb.addEventListener('change', () => { RAW.set('asr', cb.checked); toast(cb.checked ? 'בדיקת ההגייה האוטומטית הופעלה בטלפון הזה.' : 'בדיקת ההגייה כבויה. הקול לא נשלח לשום מקום, ותרגילי הדיבור נעצרים עד שמפעילים אותה שוב.', 5000); });
     box.append(h('label', { for: 'asrCb', class: 'check-row' }, cb, ' בדיקת הגייה אוטומטית'),
-      h('p', { style: 'margin:4px 0 0;font-size:13px' }, 'פועל כברירת מחדל, ואפשר לכבות. כשהוא פועל, הקול של הילד נשלח לשירות זיהוי הדיבור של הדפדפן (בכרום: השרתים של גוגל) כדי לבדוק מה נאמר, ובמקום הקלטה המשחק אומר מה הוא שמע. בשיעורים, ב"מה שמעת?" וב"קוראים מילה" הדיבור הוא חלק מהתרגיל: ממשיכים אחרי ציון 70, ואחרי 3 ניסיונות ממשיכים בלי נקודות. אם מכבים את הבדיקה, התרגילים האלה נעצרים עד שמפעילים אותה שוב. ההגדרה נשמרת רק בטלפון הזה.'));
+      h('p', { style: 'margin:4px 0 0;font-size:13px' }, 'פועל כברירת מחדל, ואפשר לכבות. כשהוא פועל, הקול של הילד נשלח לשירות זיהוי הדיבור של הדפדפן (בכרום: השרתים של גוגל) כדי לבדוק מה נאמר, ובמקום הקלטה המשחק אומר מה הוא שמע. בשיעורים, ב"מה שמעת?" וב"קוראים מילה" הדיבור הוא חלק מהתרגיל: ממשיכים אחרי ציון 50, ואחרי 3 ניסיונות ממשיכים בלי נקודות. אם מכבים את הבדיקה, התרגילים האלה נעצרים עד שמפעילים אותה שוב. ההגדרה נשמרת רק בטלפון הזה.'));
   }
   return box;
 }
@@ -5944,6 +5959,7 @@ const MAP_BUILT = (() => {
   // learn -> hear -> say (a picture word out loud, from memory) -> write -> syllables (a unit with a vowel)
   // -> first words (once the known letters make enough) -> a short quiz -> a chest. Then the same 3 letters small.
   let uk = [], wordsOn = false;
+  const lowUnits = [];
   UNITS.forEach((u, ui) => {
     const letters = u.split(''); uk = [...uk, ...letters];
     const K = [...uk], z = ui < 1 ? { opts: 3, pct: .6 } : ui < 4 ? { opts: 4, pct: .75 } : { opts: 5, pct: .8 };
@@ -5954,7 +5970,8 @@ const MAP_BUILT = (() => {
     add({ ...base, kind: 'listen' });
     add({ ...base, kind: 'say', rounds: letters.length * 2, pct: .6, title: 'אומרים בקול: ' + letters.join(' ') });
     add({ ...base, kind: 'write', rounds: 2 });
-    if (sylPool(K, letters).length >= 2) add({ ...base, kind: 'syl', rounds: 6, title: 'הברות: ' + letters.filter(L => CAP_VOWELS.includes(L)).map(v => 'B' + v).join(' ') });
+    // map v8: the syllables moved out of the units into their own blocks after all the letters (retired here, kept for old progress)
+    if (sylPool(K, letters).length >= 2) add({ ...base, kind: 'syl', gone: 8, rounds: 6, title: 'הברות: ' + letters.filter(L => CAP_VOWELS.includes(L)).map(v => 'B' + v).join(' ') });
     const wb = { ...base, maxLen: 3, cvc: true };
     if (fitWords({ known: K, maxLen: 3, cvc: true }).length >= 3) {
       if (!wordsOn) { wordsOn = true; add({ ...wb, kind: 'learn', words: true, key: u + '-w', title: 'לומדים: מאותיות למילה' }); }
@@ -5963,6 +5980,11 @@ const MAP_BUILT = (() => {
     }
     add({ ...base, kind: 'listen', quiz: true, rounds: 8, pct: .85, title: '🏁 בוחן: ' + letters.join(' ') });
     add({ ...base, kind: 'chest' });
+    lowUnits.push([u, base]);
+  });
+  // map v8 (the parent asked for it): all the capitals first, then all the small letters, then the syllables.
+  // Station ids do not change, only the order: a child's passed stations stay passed.
+  lowUnits.forEach(([u, base]) => {
     // the same letters, small (the capital is already known)
     const low = u.toLowerCase(), lo = { ...base, cs: 'lower', key: low, tag: low };
     add({ ...lo, kind: 'learn', title: 'לומדים: אותיות קטנות ' + [...low].join(' ') });
@@ -5972,6 +5994,15 @@ const MAP_BUILT = (() => {
     if (u === 'PQR') add({ ...lo, kind: 'mirror', tag: 'b d p q' });   // b d p q are all known now
     add({ ...lo, kind: 'listen', quiz: true, rounds: 8, pct: .85, title: '🏁 בוחן: ' + [...low].join(' ') });
     add({ ...lo, kind: 'chest' });
+  });
+  // map v8: syllables, one block per vowel (A E I O U), after all the letters: a lesson (the vowel is like niqqud,
+  // and every consonant + the vowel = a syllable), practice, a quiz and a chest
+  CAP_VOWELS.split('').forEach(V => {
+    const base = { phase: 1, v: 8, letters: [V], known: ALL_ABC, level: findLetter(V).lvl, opts: 3, pct: .75, tag: 'הברות ' + V, key: 'syl-' + V, sylV: V };
+    add({ ...base, kind: 'learn', title: 'לומדים: הברות עם ' + V });
+    add({ ...base, kind: 'syl', rounds: 8, title: 'הברות: ' + sylPool(ALL_ABC, [V]).slice(0, 3).map(p => p.en).join(' ') });
+    add({ ...base, kind: 'syl', quiz: true, rounds: 8, pct: .85, title: '🏁 בוחן: הברות עם ' + V });
+    add({ ...base, kind: 'chest' });
   });
   [1, 2, 3].forEach(wl => {
     const base = { phase: 2, letters: [], known: ALL_ABC, level: wl, wl, opts: 5, pct: .8, tag: `מילים ${wl}`, key: 'w' + wl };
@@ -6082,9 +6113,12 @@ function normMap(m) {
   }
   const pass = { ...(m.pass || {}) };
   unitMigrate(pass);
+  // map v8: a unit's old syllables station (retired) that was passed passes the new block of its vowel
+  for (const s of MAP_BUILT) if (s.gone === 8 && s.kind === 'syl' && s.id in pass)
+    for (const V of s.letters.filter(L => CAP_VOWELS.includes(L))) MAP.forEach(x => { if (x.key === 'syl-' + V && !(x.id in pass)) pass[x.id] = x.kind === 'learn' ? 1 : x.kind === 'chest' ? 3 : pass[s.id]; });
   let last = -1; MAP.forEach((s, i) => { if (s.id in pass) last = i; });
-  // stations added in map v4/v5 before where the child is count as done; v6 stations do not (new practice)
-  MAP.forEach((s, i) => { if (s.v >= 4 && s.v !== 6 && i < last && !(s.id in pass)) pass[s.id] = 1; });
+  // stations added in map v4/v5/v7 before where the child is count as done; v6 and v8 stations do not (new practice)
+  MAP.forEach((s, i) => { if (s.v >= 4 && s.v !== 6 && s.v !== 8 && i < last && !(s.id in pass)) pass[s.id] = 1; });
   // a lesson added later before a block the child already started counts as done (no going back to learn what was already practised)
   MAP.forEach((s, i) => { if (s.kind === 'learn' && !(s.id in pass) && MAP[i + 1] && MAP[i + 1].id in pass) pass[s.id] = 1; });
   const at = firstOpen(pass);
@@ -6180,14 +6214,22 @@ function openChest(i) {
    Reaching the last card passes the station (1 star, so lessons do not count like practice on the leaderboard). */
 function lessonCards(s) {
   if (s.topic) return topicLesson(s);
+  if (s.sylV) return sylLesson(s);
   if (s.phase === 1 && s.words) return wordsLesson(s);
-  if (s.phase === 1) {
-    const cards = s.letters.map(L => letterLesson(findLetter(L), caseOf(s)));
-    // capitals: every vowel letter also gets a card that compares it to the Hebrew niqqud (A = patach/kamatz...)
-    if (caseOf(s) !== 'lower') s.letters.filter(L => L in VOWEL_NIQQUD).forEach(L => { if (L === 'A') cards.push(noNiqqudCard()); cards.push(vowelCard(L)); });
-    return cards;
-  }
+  // the vowels' niqqud cards moved to the syllables lessons, after all the letters (map v8)
+  if (s.phase === 1) return s.letters.map(L => letterLesson(findLetter(L), caseOf(s)));
   return [];
+}
+// syllables of one vowel: (before the first one: English has no niqqud), the vowel is like niqqud, then every
+// consonant + the vowel next to the same syllable in Hebrew
+function sylLesson(s) {
+  const V = s.sylV, pool = sylPool(ALL_ABC, [V]);
+  const grid = { say: () => {}, body: () => [
+    h('h2', null, ...bi(`הברות עם ${V}`)),
+    h('p', { class: 'prompt' }, ...bi(`כל אות ועוד ${V} היא הברה, כמו אות עם ניקוד בעברית:`)),
+    h('div', { class: 'syl-grid' }, pool.map(p => h('div', { class: 'syl-cell' }, h('b', { class: 'en', dir: 'ltr' }, p.en), h('span', { class: 'syl-he' }, p.he)))),
+    h('p', { class: 'sub' }, 'בתחנות הבאות מתאימים כל הברה באנגלית להברה בעברית.')] };
+  return [...(V === 'A' ? [noNiqqudCard()] : []), vowelCard(V), grid];
 }
 // a topic: an opening, its picture words (each said out loud), its sentence words, and for expression: . ? !
 function topicLesson(s) {
@@ -6263,7 +6305,7 @@ function noNiqqudCard() {
       h('p', { class: 'prompt' }, 'בעברית התנועה היא ניקוד מתחת לאות, למשל ', h('span', { class: 'vw-he in' }, 'בַּ'), '.'),
       h('p', { class: 'prompt' }, 'באנגלית אין ניקוד. במקומו יש 5 אותיות מיוחדות, שנקראות תנועות:'),
       h('div', { class: 'wl-letters en', dir: 'ltr' }, Object.keys(VOWEL_NIQQUD).map(L => h('span', { class: 'wl-tile' + (L === 'A' ? '' : ' vw-later') }, L))),
-      h('p', { class: 'sub' }, 'היום מכירים את A. את השאר נכיר בהמשך הדרך.'),
+      h('p', { class: 'sub' }, 'מתחילים עם A, ואת השאר נכיר ביחידות הבאות.'),
     ],
   };
 }
