@@ -1,0 +1,53 @@
+# Runs the whole test suite on GitHub for every branch pushed to the private repo.
+# The tests live only in the private repo (branch "private"), so this runs only there;
+# in the public repo the job is skipped. Four computers share the tests (about 4 minutes).
+# No secrets are used, the token can only read, and the tests block the internet.
+name: tests
+on:
+  push:
+    branches-ignore: [private]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  suite:
+    if: github.repository == 'uriz1991/english-letters-game-src'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    steps:
+      # actions pinned to exact commits (checkout v7.0.1, setup-node v7.1.0, upload-artifact v7.0.2)
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: private
+          path: private
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: 24
+      - name: Build the game
+        run: node build.js
+      - name: Install the test tools
+        run: npm ci --ignore-scripts
+        working-directory: private/tests
+      - name: Pick the browser (Edge like on Uriel's computer, Chrome if Edge is missing)
+        run: |
+          if command -v microsoft-edge-stable >/dev/null || command -v microsoft-edge >/dev/null; then echo "PW_CHANNEL=msedge" >> "$GITHUB_ENV"; else echo "PW_CHANNEL=chrome" >> "$GITHUB_ENV"; fi
+      - name: Run tests (part ${{ matrix.shard }} of 4)
+        run: SHARD=${{ matrix.shard }}/4 bash private/tests/runall.sh
+      - name: Keep the outputs when something failed
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: test-output-${{ matrix.shard }}
+          path: private/tests/out-*.txt
+          retention-days: 7
