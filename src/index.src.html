@@ -1949,6 +1949,64 @@ const ITEMS = [
   { id: 'party', slot: 'head', name: 'כובע מסיבה', price: 120 },
   { id: 'cowboy', slot: 'head', name: 'כובע בוקרים', price: 250 },
   { id: 'pirate', slot: 'head', name: 'כובע פיראטים', price: 450 },
+  // more colours of the clothes that exist (the same drawings, other colours)
+  { id: 'teeB', slot: 'top', name: 'חולצה כחולה', t: 'tee', c: '#3E78C8', price: 15 },
+  { id: 'teeY', slot: 'top', name: 'חולצה צהובה', t: 'tee', c: '#E8B23A', price: 15 },
+  { id: 'teeR', slot: 'top', name: 'חולצה אדומה', t: 'tee', c: '#D4473A', price: 15 },
+  { id: 'teeW', slot: 'top', name: 'חולצה לבנה', t: 'tee', c: '#F1F0EC', price: 15 },
+  { id: 'teeK', slot: 'top', name: 'חולצה שחורה', t: 'tee', c: '#2B2B33', price: 20 },
+  { id: 'poloG', slot: 'top', name: 'פולו ירוקה', t: 'polo', c: '#4E9A5A', price: 35 },
+  { id: 'poloR', slot: 'top', name: 'פולו אדומה', t: 'polo', c: '#C94B4B', price: 35 },
+  { id: 'stripesR', slot: 'top', name: 'חולצת פסים אדומה', t: 'stripes', c: '#D4473A', price: 30 },
+  { id: 'stripesG', slot: 'top', name: 'חולצת פסים ירוקה', t: 'stripes', c: '#4E9A5A', price: 30 },
+  { id: 'hoodieG', slot: 'top', name: 'קפוצ׳ון ירוק', t: 'hoodie', c: '#4E9A5A', price: 40 },
+  { id: 'hoodieR', slot: 'top', name: 'קפוצ׳ון אדום', t: 'hoodie', c: '#C94B4B', price: 40 },
+  { id: 'hoodieK', slot: 'top', name: 'קפוצ׳ון שחור', t: 'hoodie', c: '#2B2B33', price: 60 },
+  { id: 'sweaterB', slot: 'top', name: 'סוודר כחול', t: 'sweater', c: '#3E78C8', c2: '#E8B23A', price: 45 },
+  { id: 'jerseyG', slot: 'top', name: 'חולצת כדורגל ירוקה', t: 'jersey', c: '#3A9A5A', price: 150 },
+  { id: 'jerseyY', slot: 'top', name: 'חולצת כדורגל צהובה', t: 'jersey', c: '#E8B23A', price: 150 },
+  { id: 'heroR', slot: 'top', name: 'חולצת גיבור אדומה', t: 'hero', c: '#C9343A', price: 600 },
+  // glasses in more colours
+  { id: 'redG', slot: 'glasses', name: 'משקפיים אדומים', price: 30 },
+  { id: 'blueG', slot: 'glasses', name: 'משקפיים כחולים', price: 30 },
+  { id: 'pinkG', slot: 'glasses', name: 'משקפיים ורודים', price: 30 },
+  { id: 'greenG', slot: 'glasses', name: 'משקפיים ירוקים', price: 30 },
+  // backgrounds
+  { id: 'bgRose', slot: 'bg', name: 'ורד', bg: '#F9D3DF', price: 15 },
+  { id: 'bgLime', slot: 'bg', name: 'ליים', bg: '#E2F4C5', price: 15 },
+  { id: 'bgTeal', slot: 'bg', name: 'טורקיז', bg: '#C9EEEA', price: 15 },
+  { id: 'bgCoral', slot: 'bg', name: 'אלמוג', bg: '#FFD5C7', price: 20 },
+  { id: 'bgSand', slot: 'bg', name: 'חול', bg: '#F3E2B8', price: 20 },
+  { id: 'bgNavy', slot: 'bg', name: 'כחול לילה', bg: '#2E3F7A', price: 40 },
+  { id: 'bgPurple', slot: 'bg', name: 'סגול', bg: '#6B4CC4', price: 40 },
+  { id: 'bgOcean', slot: 'bg', name: 'אוקיינוס', bg: '#2F7DB8', price: 40 },
+  { id: 'bgGalaxy', slot: 'bg', name: 'גלקסיה', bg: '#3B2470', p: 'stars', price: 600 },
+  { id: 'bgSunset', slot: 'bg', name: 'שקיעה', bg: '#F49B5B', p: 'gold', price: 800 },
+  { id: 'bgSea', slot: 'bg', name: 'ים של כוכבים', bg: '#1E5E8C', p: 'stars', price: 900 },
+  { id: 'bgCandy', slot: 'bg', name: 'ממתקים', bg: '#FBD3E9', p: 'rainbow', price: 1200 },
+  { id: 'bgMars', slot: 'bg', name: 'מאדים', bg: '#7A2E1E', p: 'space', price: 1400 },
+  { id: 'bgDiamond', slot: 'bg', name: 'יהלומים', bg: '#CFE6F7', p: 'gold', price: 2200 },
+  // pets: they stand next to the child's character
+  { id: 'petFish', slot: 'pet', name: 'דג זהב', em: '🐠', price: 120 },
+  { id: 'petHamster', slot: 'pet', name: 'אוגר', em: '🐹', price: 150 },
+  { id: 'petFrog', slot: 'pet', name: 'צפרדע', em: '🐸', price: 180 },
+  { id: 'petTurtle', slot: 'pet', name: 'צב', em: '🐢', price: 200 },
+  { id: 'petButterfly', slot: 'pet', name: 'פרפר', em: '🦋', price: 220 },
+  { id: 'petRabbit', slot: 'pet', name: 'ארנב', em: '🐰', price: 250 },
+  { id: 'petDog', slot: 'pet', name: 'כלבלב', em: '🐶', price: 300 },
+  { id: 'petCat', slot: 'pet', name: 'חתלתול', em: '🐱', price: 300 },
+  { id: 'petHedgehog', slot: 'pet', name: 'קיפוד', em: '🦔', price: 350 },
+  { id: 'petParrot', slot: 'pet', name: 'תוכי', em: '🦜', price: 400 },
+  { id: 'petOwl', slot: 'pet', name: 'ינשוף', em: '🦉', price: 500 },
+  { id: 'petFox', slot: 'pet', name: 'שועל', em: '🦊', price: 600 },
+  { id: 'petPenguin', slot: 'pet', name: 'פינגווין', em: '🐧', price: 700 },
+  { id: 'petKoala', slot: 'pet', name: 'קואלה', em: '🐨', price: 750 },
+  { id: 'petOctopus', slot: 'pet', name: 'תמנון', em: '🐙', price: 800 },
+  { id: 'petPanda', slot: 'pet', name: 'פנדה', em: '🐼', price: 900 },
+  { id: 'petLion', slot: 'pet', name: 'גור אריות', em: '🦁', price: 1200 },
+  { id: 'petDino', slot: 'pet', name: 'דינוזאור', em: '🦖', price: 1500 },
+  { id: 'petDragon', slot: 'pet', name: 'דרקון', em: '🐉', price: 2500 },
+  { id: 'petUnicorn', slot: 'pet', name: 'חד־קרן', em: '🦄', price: 3000 },
 ];
 const itemOf = id => ITEMS.find(x => x.id === id);
 const rarity = it => it.price >= 1500 ? '👑 אגדי' : it.price >= 600 ? '💎 נדיר' : it.price >= 150 ? '⭐ מיוחד' : '';
@@ -2046,6 +2104,10 @@ function clayAvatar(o) {
     sun: () => frames('#2B2B2B') + '<circle cx="84" cy="90" r="11" fill="#E0892E" opacity=".75"/><circle cx="116" cy="90" r="11" fill="#E0892E" opacity=".75"/>',
     starG: () => `<g fill="#F5C842" fill-opacity=".55" stroke="#E86A8E" stroke-width="2.4">${star(84, 90, 15)}${star(116, 90, 15)}</g><path d="M97 89 Q100 86 103 89" stroke="#E86A8E" stroke-width="2.4" fill="none"/>`,
     goggles: () => '<path d="M58 88 L142 88" stroke="#2B2B33" stroke-width="7"/><rect x="66" y="78" width="68" height="24" rx="12" fill="#3AA0D9" opacity=".85" stroke="#F1F2F5" stroke-width="3"/><path d="M76 84 L92 84" stroke="#fff" stroke-width="3" opacity=".7"/>',
+    redG: () => frames('#D93A4E', 3),
+    blueG: () => frames('#3A7BD9', 3),
+    pinkG: () => frames('#E86A8E', 3),
+    greenG: () => frames('#3AA36A', 3),
     goldG: () => frames('#E3B23C', 3.2) + '<circle cx="84" cy="90" r="11" fill="#FFF2B3" opacity=".25"/><circle cx="116" cy="90" r="11" fill="#FFF2B3" opacity=".25"/>',
   };
   if (o.glasses && GLASSES[o.glasses]) out.push(GLASSES[o.glasses]());
@@ -2056,13 +2118,14 @@ function clayAvatar(o) {
     gold: () => '<g fill="#FFF6C9" opacity=".9">' + [[26, 30], [176, 36], [20, 160], [182, 168], [100, 12]].map(([x, y]) => `<path d="M${x} ${y - 8} L${x + 2.5} ${y - 2.5} L${x + 8} ${y} L${x + 2.5} ${y + 2.5} L${x} ${y + 8} L${x - 2.5} ${y + 2.5} L${x - 8} ${y} L${x - 2.5} ${y - 2.5} Z"/>`).join('') + '</g>',
   };
   if (o.bgp) defs.push('<clipPath id="bgc"><rect width="200" height="200" rx="28"/></clipPath>');
-  return `<svg viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg"><defs>${defs.join('')}</defs><rect width="200" height="200" rx="28" fill="${o.bg || '#F1ECE8'}"/>${o.bgp && BGP[o.bgp] ? `<g clip-path="url(#bgc)">${BGP[o.bgp]()}</g>` : ''}<g transform="translate(-17 -4) scale(1.17)">${out.join('')}</g></svg>`;
+  return `<svg viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg"><defs>${defs.join('')}</defs><rect width="200" height="200" rx="28" fill="${o.bg || '#F1ECE8'}"/>${o.bgp && BGP[o.bgp] ? `<g clip-path="url(#bgc)">${BGP[o.bgp]()}</g>` : ''}<g transform="translate(-17 -4) scale(1.17)">${out.join('')}</g>${o.pet ? `<circle cx="150" cy="148" r="44" fill="#fff" opacity=".92"/><text x="150" y="168" font-size="58" text-anchor="middle" font-family="Segoe UI Emoji,Apple Color Emoji,Noto Color Emoji,sans-serif">${o.pet}</text>` : ''}</svg>`;
 }
 // one cached image per look + clothes
 const AV_CACHE = new Map();
 function avatarSrc(look, wear) {
   const top = itemOf(wear.top) || itemOf('teeO'), o = { ...look, top: { t: top.t, c: top.c, c2: top.c2 },
-    head: wear.head && itemOf(wear.head) && fits(itemOf(wear.head), look.g) ? wear.head : null, glasses: wear.glasses && itemOf(wear.glasses) ? wear.glasses : null, bg: (itemOf(wear.bg) || itemOf('bgCream')).bg, bgp: (itemOf(wear.bg) || {}).p || null };
+    head: wear.head && itemOf(wear.head) && fits(itemOf(wear.head), look.g) ? wear.head : null, glasses: wear.glasses && itemOf(wear.glasses) ? wear.glasses : null, bg: (itemOf(wear.bg) || itemOf('bgCream')).bg, bgp: (itemOf(wear.bg) || {}).p || null,
+    pet: wear.pet && itemOf(wear.pet) ? itemOf(wear.pet).em : null };
   const key = JSON.stringify(o);
   if (!AV_CACHE.has(key)) AV_CACHE.set(key, 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(clayAvatar(o)));
   return AV_CACHE.get(key);
@@ -2093,12 +2156,12 @@ const Shop = {
   wear(it) {
     if (!this.has(it)) return;
     const d = this.get(), cur = d.wear[it.slot];
-    if ((it.slot === 'head' || it.slot === 'glasses') && cur === it.id) delete d.wear[it.slot]; else d.wear[it.slot] = it.id;
+    if ((it.slot === 'head' || it.slot === 'glasses' || it.slot === 'pet') && cur === it.id) delete d.wear[it.slot]; else d.wear[it.slot] = it.id;
     this.save(d);
   },
 };
 let shopTab = 'top';
-const SHOP_TABS = [['top', '👕 בגדים', ['top']], ['head', '🧢 כובעים ומשקפיים', ['head', 'glasses']], ['bg', '🎨 רקע', ['bg']]];
+const SHOP_TABS = [['top', '👕 בגדים', ['top']], ['head', '🧢 כובעים ומשקפיים', ['head', 'glasses']], ['pet', '🐾 חיות מחמד', ['pet']], ['bg', '🎨 רקע', ['bg']]];
 function ShopScreen(tab) {
   if (!PID) return ProfilePicker();
   endRun();
