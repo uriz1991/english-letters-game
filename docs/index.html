@@ -2,7 +2,7 @@
 <html lang="he" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-lsAbgfRKMpDitFMvVeLJU0sq3EMnOhnzdWsstB8P0LY=' 'sha256-hsgcR2qI53X5fb3iUt8QSD0d3Ssym9TWYDGeTrHi674=' https://apis.google.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; media-src 'self' blob: data:; connect-src 'self' https://*.googleapis.com https://www.gstatic.com; frame-src https://english-letters-game.firebaseapp.com https://accounts.google.com; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-lsAbgfRKMpDitFMvVeLJU0sq3EMnOhnzdWsstB8P0LY=' 'sha256-nq4DEE8LjH8Rbq5DkHpeow/hrLSnm+NRCmbfV8iEKZ4=' https://apis.google.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; media-src 'self' blob: data:; connect-src 'self' https://*.googleapis.com https://www.gstatic.com; frame-src https://english-letters-game.firebaseapp.com https://accounts.google.com; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#FFF8EC">
@@ -177,7 +177,41 @@ img.avw{width:1.3em;height:1.3em;border-radius:24%;vertical-align:middle;display
 .pin-ans{text-align:center;font-size:24px;direction:ltr}
 .pin-wait{background:var(--red-soft);border-radius:14px;padding:12px;margin:12px 0;font-weight:700}
 /* parents area */
-.pa-kids{display:flex;flex-direction:column;gap:10px}
+.pa-kids{display:flex;gap:12px;overflow-x:auto;padding:4px 2px 12px;margin:0 -2px;scroll-snap-type:x proximity}
+.pa-kid{flex:none;width:150px;background:var(--card);border:0;border-radius:20px;box-shadow:0 3px 0 var(--line);padding:12px 10px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:2px;scroll-snap-align:start;color:var(--ink)}
+.pa-kid b{font-size:17px}
+.pa-kid small{color:var(--muted);font-size:13px}
+.pa-ring{width:84px;height:84px;border-radius:50%;display:grid;place-items:center;background:conic-gradient(var(--green) var(--p),#F1E7D3 0);margin-bottom:4px}
+.pa-ring .av{width:70px;height:70px;border-radius:50%;background:var(--card);display:grid;place-items:center;overflow:hidden;font-size:38px}
+.pa-ring .av img{width:100%;height:100%;object-fit:cover}
+.pa-min{display:inline-block;margin-top:6px;background:var(--green-soft);border-radius:99px;padding:2px 10px;font-size:13px}
+.pa-min.none{background:#F1E7D3}
+.pa-kid.add{background:transparent;box-shadow:none;border:2px dashed var(--line);justify-content:center;color:var(--blue)}
+.pa-kid.add .plus{font-size:28px}
+.pa-alerts{display:flex;flex-direction:column;gap:8px;margin:4px 0 12px}
+.pa-alerts:empty{display:none}
+.pa-alert{display:flex;align-items:center;gap:10px;background:var(--orange-soft);border-radius:16px;padding:12px}
+.pa-alert .ic{font-size:24px}
+.pa-alert p{margin:0;flex:1;font-size:14px}
+.pa-alert p small{display:block;color:var(--muted)}
+.pa-tiles{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:6px}
+.pa-tile{position:relative;border:0;border-radius:20px;box-shadow:0 3px 0 var(--line);padding:14px;text-align:right;min-height:128px;display:flex;flex-direction:column;gap:4px;color:var(--ink)}
+.pa-tile .ic{font-size:30px}
+.pa-tile b{font-size:17px}
+.pa-tile small{color:var(--muted);font-size:13px;line-height:1.35}
+.pa-tile.t1{background:var(--blue-soft)}.pa-tile.t2{background:var(--green-soft)}.pa-tile.t3{background:var(--orange-soft)}.pa-tile.t4{background:#EFE9FF}
+.pa-dot{position:absolute;top:14px;left:14px;width:11px;height:11px;border-radius:50%;background:var(--red)}
+.pa-acts{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+.pa-list{display:flex;flex-direction:column;gap:10px}
+.pa-row{display:flex;align-items:center;gap:12px;border:0;text-align:right;color:var(--ink)}
+.pa-row .av{width:48px;height:48px;border-radius:50%;overflow:hidden;display:grid;place-items:center;font-size:30px;background:var(--orange-soft)}
+.pa-row .av img{width:100%;height:100%;object-fit:cover}
+.pa-row .nm{flex:1;display:flex;flex-direction:column}.pa-row .nm small{color:var(--muted)}
+.pa-row .go{font-size:22px}
+.pa-chips{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 10px}
+.pa-chip{border:0;color:var(--ink);font-size:16px;border-radius:12px;padding:9px 12px;min-height:40px;background:var(--blue-soft)}
+.pa-chip.on{background:var(--blue);color:#fff}
+.pa-help summary{cursor:pointer;font-weight:700}
 .pa-kid.me{box-shadow:0 0 0 3px var(--blue),0 3px 0 var(--line)}
 .pa-top{display:flex;align-items:center;gap:10px}
 .pa-top .av{font-size:38px;line-height:1}
@@ -2237,7 +2271,7 @@ let cleanup = null;
 /* Learning time counts only on screens where the child really learns or practises (lessons, stations, stages),
    never on the menus, the map, settings, the shop, the parents area or the result screens. */
 const NOT_LEARNING = new Set(['YallABC', 'המפה', 'חזרה ושינון', 'כותבים', 'ההגדרות שלי', 'האזור שלי', 'הדמות שלי', 'החנות',
-  'טבלת האלופים', 'איך משחקים', 'אזור ההורים', 'דוח להורים', 'מי משחק?', 'עריכת ילדים', 'עריכת פרופיל', 'ילד חדש', 'כל הכבוד!', 'עברת!', 'עוד קצת', 'תיבת הפתעה']);
+  'טבלת האלופים', 'איך משחקים', 'אזור ההורים', 'פרטי ילד', 'דוחות', 'הגדרות לימוד', 'משפחה ושיתוף', 'חשבון והגדרות', 'מבחן דילוג', 'דוח להורים', 'מי משחק?', 'עריכת ילדים', 'עריכת פרופיל', 'ילד חדש', 'כל הכבוד!', 'עברת!', 'עוד קצת', 'תיבת הפתעה']);
 let learningNow = false;
 let screenSeq = 0;   // goes up on every new screen (lets a delayed message know the child moved on)
 function screen(title, showBack = true) {
@@ -3271,8 +3305,9 @@ function ParentGate(then, cancel, mode) {
   draw();
 }
 // re-draw the parents area on the card that was changed
+const PA_HOME = { goalBox: 'learn', timerBox: 'learn', focusBox: 'learn', famBox: 'family', boardBox: 'family', pinBox: 'account', acctBox: 'account' };
 function reopenParents(id) {
-  ParentArea();
+  ParentArea(PA_HOME[id]);
   const el = document.getElementById(id); if (el) el.scrollIntoView({ block: 'center' });
 }
 // the report of any child, without changing who plays: leaving the report brings back the child who played
@@ -3327,61 +3362,122 @@ function boardBox() {
   return box;
 }
 /* The parents area (behind the code): every child at a glance, then the settings */
-function ParentArea() {
+/* The parents area (design C, chosen by the parent): a dashboard. On top, a card per child (a ring for today's goal,
+   station, stars, minutes today) and a card to add a child; then requests waiting for approval, approvable right there;
+   then four tiles, each opening its own screen: reports, learning settings, family and sharing, account and settings.
+   ParentArea(section) opens a section directly; the back button of a section returns to the dashboard. */
+const PA_SECTIONS = { reports: () => PaReports(), learn: () => PaLearn(), family: () => PaFamily(), account: () => PaAccount() };
+function ParentArea(section) {
   if (Family.kid()) return KidDevice();
-  if (!Lock.open) return ParentGate(ParentArea);
+  if (!Lock.open) return ParentGate(() => ParentArea(section));
   if (!Profiles.list().length) return ProfileForm();
   endRun();
   Guard.reset();
-  const app = screen('אזור ההורים'); menu = 'parents';
-  const p = me(), today = dayKey();
-  const stat = (ic, n, t) => h('span', { class: 'pa-stat' }, h('em', null, ic), h('b', null, n), h('small', null, t));
+  menu = 'parents';
+  if (section && PA_SECTIONS[section]) return PA_SECTIONS[section]();
+  const app = screen('אזור ההורים');
+  const today = dayKey();
   const kids = h('div', { class: 'pa-kids', id: 'kidsBox' }, kidBoard().map(r => {
-    const min = Math.floor((RAW.get(`p${r.id}_time`, {})[today] || 0) / 60);
-    const playing = r.g === 'f' ? 'משחקת' : 'משחק';
-    return h('div', { class: 'card pa-kid' + (r.id === PID ? ' me' : '') },
-      h('div', { class: 'pa-top' }, h('span', { class: 'av' }, avatarEl(r.id)),
-        h('span', { class: 'nm' }, h('b', null, r.name, r.id === PID ? h('span', { class: 'pa-now' }, playing + ' עכשיו') : null),
+    const min = Math.floor((RAW.get(`p${r.id}_time`, {})[today] || 0) / 60), goal = RAW.get(`p${r.id}_goal`, 10) || 10;
+    const pct = Math.min(100, Math.round(min / goal * 100));
+    return h('button', { class: 'pa-kid' + (r.id === PID ? ' me' : ''), type: 'button', 'data-kid': r.id, onclick: () => PaKid(r.id) },
+      h('span', { class: 'pa-ring', style: `--p:${pct}%`, title: `${min} מתוך ${goal} דקות היום` }, h('span', { class: 'av' }, avatarEl(r.id))),
+      h('b', null, r.name), h('small', null, `תחנה ${r.next + 1} · ${r.mstars} ⭐`),
+      h('span', { class: 'pa-min' + (min ? '' : ' none') }, min ? `${min} דק׳ היום` : 'עוד לא היום'));
+  }), h('button', { class: 'pa-kid add', type: 'button', onclick: () => ProfileForm() }, h('span', { class: 'plus' }, '➕'), h('b', null, 'ילד חדש')));
+  const tile = (cls, ic, t, d, go) => h('button', { class: 'pa-tile ' + cls, type: 'button', onclick: go }, h('span', { class: 'ic' }, ic), h('b', null, t), h('small', null, d));
+  const famTile = tile('t3', '👪', 'משפחה', 'הורים, טלפונים של ילדים, טבלת אלופים', () => ParentArea('family'));
+  const alerts = h('div', { class: 'pa-alerts' });
+  app.append(kids, alerts,
+    h('div', { class: 'pa-tiles' },
+      tile('t1', '📊', 'דוחות', 'מה כל ילד למד, ואיפה קשה לו', () => ParentArea('reports')),
+      tile('t2', '🎯', 'לימוד', 'יעד יומי, נושאים, טיימר', () => ParentArea('learn')),
+      famTile,
+      tile('t4', '⚙️', 'חשבון', 'קוד הורים, דיבור, פרטיות ומחיקה', () => ParentArea('account'))),
+    h('div', { class: 'row' }, h('button', { class: 'btn green wide', onclick: () => Home() }, '🔒 סיום ונעילה')));
+  enter(kids);
+  // requests waiting for this family's parent: a child's phone, or another parent
+  if (Sync.on() && !Family.co() && navigator.onLine) FamilyApi.requests().then(rs => {
+    if (!rs.length || !document.body.contains(alerts)) return;
+    famTile.append(h('i', { class: 'pa-dot', 'aria-label': 'יש בקשה שמחכה לאישור' }));
+    alerts.replaceChildren(...rs.map(r => {
+      const kid = r.k && Profiles.get(r.k);
+      const what = r.k ? [h('b', null, kid ? `הטלפון של ${kid.name}` : 'טלפון של ילד'), ' מבקש להתחבר']
+        : [h('b', null, r.name || r.email || 'הורה'), ' מבקש להצטרף כהורה', r.email ? h('small', { dir: 'ltr' }, r.email) : null];
+      return h('div', { class: 'pa-alert' }, h('span', { class: 'ic' }, r.k ? '📱' : '👤'), h('p', null, ...what.filter(Boolean)),
+        h('button', { class: 'btn green small', type: 'button', onclick: async e => {
+          e.currentTarget.disabled = true;
+          try { await FamilyApi.approve(r); toast('✅ אושר'); ParentArea(); } catch (x) { toast(famErr(x)); e.currentTarget.disabled = false; }
+        } }, 'אישור'));
+    }));
+    enter(alerts);
+  }).catch(() => {});
+}
+// one child: the numbers, and everything a parent does for this child
+function PaKid(id) {
+  const r = kidBoard().find(x => x.id === id); if (!r) return ParentArea();
+  const app = screen('פרטי ילד');
+  const min = Math.floor((RAW.get(`p${id}_time`, {})[dayKey()] || 0) / 60), playing = r.g === 'f' ? 'משחקת' : 'משחק';
+  const stat = (ic, n, t) => h('span', { class: 'pa-stat' }, h('em', null, ic), h('b', null, n), h('small', null, t));
+  const act = (cls, t, go) => h('button', { class: 'btn small ' + cls, type: 'button', onclick: go }, t);
+  app.append(h('div', { class: 'card pa-one' },
+      h('div', { class: 'pa-top' }, h('span', { class: 'av' }, avatarEl(id)),
+        h('span', { class: 'nm' }, h('b', null, r.name, id === PID ? h('span', { class: 'pa-now' }, playing + ' עכשיו') : null),
           h('small', null, `🗺️ תחנה ${r.next + 1}: ${stationTitle(stationAt(r.next))}`))),
-      h('div', { class: 'pa-stats' }, stat('⭐', r.mstars, 'כוכבים במפה'), stat('⏱️', min, 'דקות היום'), stat('🔥', r.fire, 'ימים ברצף')),
-      h('div', { class: 'row', style: 'justify-content:flex-start;margin-top:10px' },
-        h('button', { class: 'btn small', onclick: () => kidReport(r.id) }, '📊 דוח'),
-        h('button', { class: 'btn secondary small', onclick: () => ProfileForm(r.id, () => reopenParents('kidsBox')) }, '✏️ עריכה'),
-        h('button', { class: 'btn secondary small', onclick: () => { if (r.id !== PID) { loadProfile(r.id); renderStars(); } PlacementOffer('parent'); } }, '🧭 מבחן דילוג'),
-        r.id === PID ? null : h('button', { class: 'btn secondary small', onclick: () => {
-          loadProfile(r.id); renderStars(); toast(`עכשיו ${playing}: ${r.avatar} ${r.name}`); Start();
-        } }, `▶ ${r.name} ${playing}`)));
-  }));
-  const goalSel = p ? h('div', { class: 'seg', role: 'group', 'aria-label': 'יעד יומי' }, [5, 10, 15, 20].map(mn =>
-    h('button', { class: mn === state.goal ? 'on' : '', onclick: () => { state.goal = mn; store.set('goal', mn); reopenParents('goalBox'); } }, `${mn} דק׳`))) : null;
-  const mine = p ? [
-    h('div', { class: 'sec-title' }, `ההגדרות של ${p.avatar} ${p.name}`),
+      h('div', { class: 'pa-stats' }, stat('⭐', r.mstars, 'כוכבים במפה'), stat('⏱️', min, 'דקות היום'), stat('🔥', r.fire, 'ימים ברצף'))),
+    h('div', { class: 'pa-acts' },
+      act('', '📊 דוח', () => kidReport(id)),
+      act('secondary', '✏️ עריכה', () => ProfileForm(id, () => PaKid(id))),
+      id === PID ? null : act('secondary', `▶ ${r.name} ${playing} עכשיו`, () => { loadProfile(id); renderStars(); toast(`עכשיו ${playing}: ${r.avatar} ${r.name}`); Start(); }),
+      act('secondary', '🎯 הגדרות לימוד', () => { if (id !== PID) { loadProfile(id); renderStars(); } ParentArea('learn'); }),
+      act('secondary', '🧭 מבחן דילוג', () => { if (id !== PID) { loadProfile(id); renderStars(); } PlacementOffer('parent'); }),
+      Sync.on() && !Family.co() ? act('secondary', '📱 לטלפון ' + (r.g === 'f' ? 'שלה' : 'שלו'), () => reopenParents('famBox')) : null));
+  enter($('.pa-one', app));
+}
+function PaReports() {
+  const app = screen('דוחות');
+  app.append(h('p', { class: 'sub' }, 'דוח לכל ילד: מה הוא כבר יודע, מה קשה לו, וכמה זמן למד.'),
+    h('div', { class: 'pa-list' }, kidBoard().map(r => h('button', { class: 'card pa-row', type: 'button', onclick: () => kidReport(r.id) },
+      h('span', { class: 'av' }, avatarEl(r.id)), h('span', { class: 'nm' }, h('b', null, r.name), h('small', null, `תחנה ${r.next + 1} · ${r.mstars} ⭐ · 🔥 ${r.fire}`)),
+      h('span', { class: 'go' }, '📊')))));
+}
+// learning settings of the child who plays now (they are kept per child); the chips switch the child
+function PaLearn() {
+  const app = screen('הגדרות לימוד'), p = me();
+  if (!p) return ParentArea();
+  const list = Profiles.list();
+  const chips = list.length > 1 ? h('div', { class: 'pa-chips' }, list.map(k => h('button', { class: 'pa-chip' + (k.id === PID ? ' on' : ''), type: 'button',
+    onclick: () => { if (k.id === PID) return; loadProfile(k.id); renderStars(); PaLearn(); } }, `${k.avatar} ${k.name}`))) : null;
+  const goalSel = h('div', { class: 'seg', role: 'group', 'aria-label': 'יעד יומי' }, [5, 10, 15, 20].map(mn =>
+    h('button', { class: mn === state.goal ? 'on' : '', onclick: () => { state.goal = mn; store.set('goal', mn); reopenParents('goalBox'); } }, `${mn} דק׳`)));
+  app.append(...[chips, h('div', { class: 'sec-title' }, `ההגדרות של ${p.avatar} ${p.name}`),
+    list.length > 1 ? h('p', { class: 'sub', style: 'margin:0' }, 'הילד שבוחרים כאן הוא גם זה שימשיך לשחק כשנועלים את אזור ההורים.') : null,
     h('div', { class: 'card', id: 'goalBox', style: 'margin:12px 0' },
       h('b', null, '🎯 יעד יומי (דקות)'), h('div', { style: 'margin-top:8px' }, goalSel),
       h('p', { style: 'margin:8px 0 0;font-size:13px' }, 'כשמגיעים ליעד היומי מקבלים מדבקה לאלבום, ויום אחרי יום נבנה רצף 🔥. סופרים רק זמן שבו באמת נוגעים במסך.')),
-    focusSettings(),
-    timerSettings(),
-    h('div', { class: 'row' }, h('button', { class: 'reset-btn', onclick: resetAll }, `איפוס ההתקדמות של ${p.name}`))] : [];
+    focusSettings(), timerSettings(),
+    h('div', { class: 'row' }, h('button', { class: 'reset-btn', onclick: resetAll }, `איפוס ההתקדמות של ${p.name}`))].filter(Boolean));
+}
+function PaFamily() {
+  const app = screen('משפחה ושיתוף');
+  const boxes = [familyBox(), boardBox()].filter(Boolean);
+  app.append(...(boxes.length ? boxes : [h('p', { class: 'sub' }, 'הורים נוספים, טלפונים של ילדים וטבלת האלופים של כולם עובדים באתר, אחרי כניסה עם חשבון גוגל.')]));
+}
+function PaAccount() {
+  const app = screen('חשבון והגדרות');
   const pinBox = h('div', { class: 'card', id: 'pinBox', style: 'margin:12px 0' },
     h('b', null, '🔒 קוד ההורים'),
     h('p', { style: 'margin:6px 0' }, 'הקוד שומר שילדים לא יחליפו ילד, לא ימחקו התקדמות ולא ישנו את הטיימר. ',
       Sync.on() ? 'הוא נשמר בחשבון, ולכן הוא אותו קוד בכל טלפון שנכנס לחשבון הזה. ' : 'בקובץ ששולחים בוואטסאפ הוא נשמר רק בטלפון הזה. ',
       'זו נעילה נגד ילדים, לא הגנה מפני פריצה.'),
     h('button', { class: 'btn secondary small', onclick: () => ParentGate(() => reopenParents('pinBox'), null, 'new') }, '🔑 החלפת הקוד'));
-  app.append(
-    h('div', { class: 'sec-title', style: 'margin-top:4px' }, '👪 הילדים'), kids,
-    h('div', { class: 'row', style: 'justify-content:flex-start;margin-top:10px' }, h('button', { class: 'btn small', onclick: () => ProfileForm() }, '➕ ילד חדש')),
-    ...mine,
-    h('div', { class: 'sec-title' }, '⚙️ הטלפון והחשבון'),
-    // a box that does not apply here returns null (append would write the word "null")
-    ...[boardBox(), pinBox, accountBox(), familyBox(), speakSettings(), installHelp(), updateBox()].filter(Boolean),
-    h('p', null, 'את הקול שמקריא את המילים הילד בוחר לבד, ב"ההגדרות שלי".'),
-    h('p', null, 'הילד מתקדם במפה: כל נושא מתחיל בשיעור, אחריו תרגול ובסוף בוחן. בכפתור "חזרה ושינון" נפתח כל שלב אחרי שהילד הגיע אליו במפה.'),
-    h('p', null, 'לכל ילד יש התקדמות משלו. אם יוצאים באמצע סבב, הכפתור הירוק "להמשיך" מחזיר בדיוק לאותו מקום.'),
-    h('p', null, 'כדאי להפעיל את הקול בטלפון: המשחק מקריא מילים באנגלית. אם אין קול, בדקו שמצב שקט כבוי ושהווליום פתוח.'),
-    h('p', null, '🔒 ', h('a', { href: 'privacy.html', target: '_blank', rel: 'noopener' }, 'מה נשמר ומי רואה: פרטיות ואבטחת מידע')),
-    h('div', { class: 'row' }, h('button', { class: 'btn green wide', onclick: () => Home() }, '🔒 סיום ונעילה')));
-  enter(kids);
+  app.append(...[accountBox(), pinBox, speakSettings(), installHelp(), updateBox()].filter(Boolean),
+    h('details', { class: 'card pa-help' }, h('summary', null, '❓ איך זה עובד'),
+      h('p', null, 'את הקול שמקריא את המילים הילד בוחר לבד, ב"ההגדרות שלי".'),
+      h('p', null, 'הילד מתקדם במפה: כל נושא מתחיל בשיעור, אחריו תרגול ובסוף בוחן. בכפתור "חזרה ושינון" נפתח כל שלב אחרי שהילד הגיע אליו במפה.'),
+      h('p', null, 'לכל ילד יש התקדמות משלו. אם יוצאים באמצע סבב, הכפתור הירוק "להמשיך" מחזיר בדיוק לאותו מקום.'),
+      h('p', null, 'כדאי להפעיל את הקול בטלפון: המשחק מקריא מילים באנגלית. אם אין קול, בדקו שמצב שקט כבוי ושהווליום פתוח.')),
+    h('p', null, '🔒 ', h('a', { href: 'privacy.html', target: '_blank', rel: 'noopener' }, 'מה נשמר ומי רואה: פרטיות ואבטחת מידע')));
 }
 // learning topics for this child: what to focus on (free practice and endless stations). The map keeps its order.
 function focusSettings() {
@@ -3425,7 +3521,7 @@ function timerSettings() {
 /* Version update. The build writes the version into the game and into version.json on the site.
    "Check" asks the site for version.json; "update" clears the offline copy and loads the new one.
    Progress lives in localStorage, so updating never touches it. */
-const APP_VERSION = 'a7c20f71', APP_BUILT = '30.11.2026 21:52';
+const APP_VERSION = 'db38af76', APP_BUILT = '30.11.2026 22:59';
 const SITE = 'https://yallabc.com/';
 function updateBox() {
   const fromFile = location.protocol === 'file:';
