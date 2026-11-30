@@ -3041,8 +3041,12 @@ const Sync = {
     if (this.on() && s.includes(id)) { RAW.set('delq', [...new Set([...RAW.get('delq', []), id])]); RAW.set('synced', s.filter(x => x !== id)); }
     this.later(1000);
   },
-  // one send at a time, a few seconds after the last change (play keeps writing, so the timer is not reset)
-  later(ms = 8000) { if (!this.on() || this.timer) return; this.timer = setTimeout(() => { this.timer = null; this.push(); }, ms); },
+  // one send at a time, a minute after the first change (play keeps writing, so the timer is not reset).
+  // A minute, not seconds: the free Firebase plan allows 20,000 writes a day for everyone together. The end of a station,
+  // the map and leaving the app send at once (soon / visibilitychange), so nothing is lost.
+  MS: 60000,
+  later(ms = this.MS) { if (!this.on() || this.timer) return; this.timer = setTimeout(() => { this.timer = null; this.push(); }, ms); },
+  soon() { if (!this.on() || !this.pending()) return; clearTimeout(this.timer); this.timer = null; this.later(1500); },
   async api(method, path, body, keepalive) {
     const tok = await Cloud.token();
     const r = await fetch(FS + path, {
@@ -3083,7 +3087,7 @@ const Sync = {
       }
       await Board.after(sent);
       this.setStatus(this.pending() ? 'saving' : 'saved');
-      if (this.pending()) this.later(2000);
+      if (this.pending()) this.later();
     } catch (e) {
       this.setStatus(navigator.onLine ? 'error' : 'offline'); this.later(60000);
     }
@@ -6178,6 +6182,7 @@ function startStation(i) {
   KIND[s.kind].run();
 }
 function StationEnd() {
+  Sync.soon();   // a station ended: save it to the account now, not in a minute
   const r = Run; endRun(); Resume.clear(); Guard.reset();
   const target = Math.ceil(r.max * r.pct), part = r.max ? r.points / r.max : 0;
   const pass = r.max > 0 && r.points >= target;
@@ -6527,6 +6532,7 @@ function MapScreen() {
   const m = mapState(), at = m.at, kid = me();
   Lock.open = false;
   const app = screen('המפה'); menu = 'home';
+  Sync.soon();
   shopOpened(m);
   app.append(h('div', { class: 'map-head' }, h('b', null, `⭐ ${mapStars(m)} כוכבים במפה`),
     h('button', { class: 'btn small', onclick: () => LeaderBoard() }, '🏆 טבלה'), h('span', null, `תחנה ${at + 1}`)));

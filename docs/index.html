@@ -2,7 +2,7 @@
 <html lang="he" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-lsAbgfRKMpDitFMvVeLJU0sq3EMnOhnzdWsstB8P0LY=' 'sha256-9/O3l77RG8B68DmZCvXPetv4GyouP4Kt+FjTMUU1xOY=' https://www.gstatic.com https://apis.google.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; media-src 'self' blob: data:; connect-src 'self' https://*.googleapis.com https://www.gstatic.com; frame-src https://english-letters-game.firebaseapp.com https://accounts.google.com; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-lsAbgfRKMpDitFMvVeLJU0sq3EMnOhnzdWsstB8P0LY=' 'sha256-SJfxXFcMl5ntzo5GESI/51cIcOzl6YQhmEftI5n3VxE=' https://www.gstatic.com https://apis.google.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; media-src 'self' blob: data:; connect-src 'self' https://*.googleapis.com https://www.gstatic.com; frame-src https://english-letters-game.firebaseapp.com https://accounts.google.com; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#FFF8EC">
@@ -3423,7 +3423,7 @@ function timerSettings() {
 /* Version update. The build writes the version into the game and into version.json on the site.
    "Check" asks the site for version.json; "update" clears the offline copy and loads the new one.
    Progress lives in localStorage, so updating never touches it. */
-const APP_VERSION = '5b49b259', APP_BUILT = '30.11.2026 18:51';
+const APP_VERSION = 'a347179b', APP_BUILT = '30.11.2026 18:54';
 const SITE = 'https://yallabc.com/';
 function updateBox() {
   const fromFile = location.protocol === 'file:';
@@ -3609,8 +3609,12 @@ const Sync = {
     if (this.on() && s.includes(id)) { RAW.set('delq', [...new Set([...RAW.get('delq', []), id])]); RAW.set('synced', s.filter(x => x !== id)); }
     this.later(1000);
   },
-  // one send at a time, a few seconds after the last change (play keeps writing, so the timer is not reset)
-  later(ms = 8000) { if (!this.on() || this.timer) return; this.timer = setTimeout(() => { this.timer = null; this.push(); }, ms); },
+  // one send at a time, a minute after the first change (play keeps writing, so the timer is not reset).
+  // A minute, not seconds: the free Firebase plan allows 20,000 writes a day for everyone together. The end of a station,
+  // the map and leaving the app send at once (soon / visibilitychange), so nothing is lost.
+  MS: 60000,
+  later(ms = this.MS) { if (!this.on() || this.timer) return; this.timer = setTimeout(() => { this.timer = null; this.push(); }, ms); },
+  soon() { if (!this.on() || !this.pending()) return; clearTimeout(this.timer); this.timer = null; this.later(1500); },
   async api(method, path, body, keepalive) {
     const tok = await Cloud.token();
     const r = await fetch(FS + path, {
@@ -3651,7 +3655,7 @@ const Sync = {
       }
       await Board.after(sent);
       this.setStatus(this.pending() ? 'saving' : 'saved');
-      if (this.pending()) this.later(2000);
+      if (this.pending()) this.later();
     } catch (e) {
       this.setStatus(navigator.onLine ? 'error' : 'offline'); this.later(60000);
     }
@@ -6746,6 +6750,7 @@ function startStation(i) {
   KIND[s.kind].run();
 }
 function StationEnd() {
+  Sync.soon();   // a station ended: save it to the account now, not in a minute
   const r = Run; endRun(); Resume.clear(); Guard.reset();
   const target = Math.ceil(r.max * r.pct), part = r.max ? r.points / r.max : 0;
   const pass = r.max > 0 && r.points >= target;
@@ -7095,6 +7100,7 @@ function MapScreen() {
   const m = mapState(), at = m.at, kid = me();
   Lock.open = false;
   const app = screen('המפה'); menu = 'home';
+  Sync.soon();
   shopOpened(m);
   app.append(h('div', { class: 'map-head' }, h('b', null, `⭐ ${mapStars(m)} כוכבים במפה`),
     h('button', { class: 'btn small', onclick: () => LeaderBoard() }, '🏆 טבלה'), h('span', null, `תחנה ${at + 1}`)));
