@@ -176,6 +176,7 @@ img.avw{width:1.3em;height:1.3em;border-radius:24%;vertical-align:middle;display
 .place-btns{display:grid;gap:12px;margin:16px 0}
 .place-btns .sub{margin:0}
 .place-head{text-align:center}
+.place-word{font-size:56px;font-weight:700;text-align:center;direction:ltr;margin:14px 0 6px}
 .place-head .sub{margin:4px 0 0}
 .place-say .speak-row .secondary{display:none}
 .map-go .ic{font-size:34px}.map-go b{display:block;font-size:21px}.map-go span span{font-size:14px;opacity:.95}
@@ -1776,91 +1777,135 @@ function PlacementOffer() {
   const fresh = h('button', { class: 'btn secondary wide', onclick: () => { store.set('placed', 'new'); Start(); } }, '🌱 מתחילים מההתחלה');
   app.append(h('div', { class: 'lesson intro' }, big,
       h('h2', null, `${name} כבר ${g('יודע', 'יודעת')} קצת אנגלית?`),
-      h('p', null, 'מבחן קצר מוצא את התחנה המתאימה במפה, כדי לא לחזור על מה שכבר יודעים. שומעים מילה ובוחרים אות, ואומרים מילה בקול. לוקח בין דקה ל־8 דקות.')),
+      h('p', null, 'מבחן קצר מוצא את התחנה המתאימה במפה, כדי לא לחזור על מה שכבר יודעים. שומעים מילה ובוחרים אות, ואומרים מילה בקול. לוקח בין דקה ל־10 דקות.')),
     h('div', { class: 'place-btns' }, test,
       asr ? null : h('p', { class: 'sub' }, !Mic.SR ? '🎤 במבחן אומרים מילים בקול, והדפדפן הזה לא יודע לבדוק דיבור. אפשר לפתוח את המשחק בכרום, או להתחיל מההתחלה.'
         : '🎤 במבחן אומרים מילים בקול, ובדיקת הדיבור כבויה. אפשר להפעיל אותה באזור ההורים, או להתחיל מההתחלה.'),
       fresh));
   enter($('.lesson', app)); pop(big);
 }
-function placeQuestions(u) {
-  const L = shuffle(u.split('')), at = k => L[k % L.length];
-  return [{ type: 'cap', L: at(0) }, { type: 'low', L: at(1) }, { type: 'say', L: at(2) }];
+/* The test is a list of parts in the map's order. A part knows its questions and the stations it opens.
+   Step 2 adds after the letters: words of levels 1-3 (read a word and pick its picture, pick the word of a
+   picture, say a picture word) and the letter pairs (sh, ch, th...: hear a word, pick its pair, say a word). */
+let placeQ = null;   // the question on screen (the tests read its answer from here)
+const PART_NAMES = { letters: 'אותיות', words: 'מילים', digraphs: 'צירופי אותיות' };
+const pick4 = (ans, pool) => shuffle([ans, ...shuffle(pool.filter(x => x !== ans)).slice(0, 3)]);
+function letterPart(u) {
+  const keys = [u === 'YZ' ? 'YZ-u' : u, u + '-w', u.toLowerCase()];
+  return { id: u, kind: 'letters', stations: () => MAP.filter(s => s.v === 6 && keys.includes(s.key)), questions() {
+    const L = shuffle(u.split('')), at = k => L[k % L.length];
+    const kwOf = c => { const x = findLetter(c); return x.kws[Math.floor(Math.random() * x.kws.length)]; };
+    const hearQ = (c, lower) => {
+      const kw = kwOf(c), show = x => lower ? x.toLowerCase() : x;
+      return { kind: 'choice', prompt: (kw.end ? 'באיזו אות נגמרת המילה?' : 'באיזו אות מתחילה המילה?') + (lower ? ' (אות קטנה)' : ''),
+        pic: kw.e, hear: kw.w, options: pick4(c, ALL_ABC).map(x => ({ val: x, label: show(x) })), ans: c, rec: 'L:' + c,
+        wrong: ['זו הייתה האות ', en(show(c)), '. ממשיכים 🙂'] };
+    };
+    const kw = kwOf(at(2));
+    return [hearQ(at(0), false), hearQ(at(1), true), { kind: 'say', word: kw.w, emoji: kw.e, letter: at(2), he: kw.he }];
+  } };
 }
+function wordsPart(wl) {
+  return { id: 'w' + wl, kind: 'words', stations: () => MAP.filter(s => s.key === 'w' + wl), questions() {
+    const pool = fitWords({ known: ALL_ABC, wl }), [a, b, c] = shuffle(pool);
+    return [
+      { kind: 'choice', prompt: 'מה כתוב? ' + g('בחר', 'בחרי') + ' את התמונה', big: a.w, pics: true,
+        options: pick4(a, pool).map(w => ({ val: w, label: w.e })), ans: a, rec: 'W:' + a.w, wrong: [en(a.w), ` זה ${a.he} ${a.e}. ממשיכים 🙂`] },
+      { kind: 'choice', prompt: 'איזו מילה מתאימה לתמונה?', pic: b.e, he: b.he, words: true,
+        options: pick4(b, pool).map(w => ({ val: w, label: w.w })), ans: b, rec: 'W:' + b.w, wrong: [b.he + ' זה ', en(b.w), '. ממשיכים 🙂'] },
+      { kind: 'say', word: c.w, emoji: c.e, he: c.he },
+    ];
+  } };
+}
+function digraphPart() {
+  const set = [...DG_SETS[1], ...DG_SETS[2]];
+  return { id: 'dg', kind: 'digraphs', stations: () => MAP.filter(s => ['dg', 'dg1', 'dg2'].includes(s.key)), questions() {
+    const ws = [];
+    for (const w of shuffle(dgPool(set))) { if (ws.length === 3) break; if (!ws.some(x => dgOf(x.w, set) === dgOf(w.w, set))) ws.push(w); }
+    const q = w => { const p = dgOf(w.w, set);
+      return { kind: 'choice', prompt: 'איזה צירוף אותיות ' + g('שומע', 'שומעת') + ' במילה?', pic: w.e, hear: w.w,
+        options: pick4(p, set).map(x => ({ val: x, label: x })), ans: p, rec: 'D:' + p, wrong: ['זה היה ', en(p), ' כמו ב־', en(w.w), '. ממשיכים 🙂'] }; };
+    return [q(ws[0]), q(ws[1]), { kind: 'say', word: ws[2].w, emoji: ws[2].e, he: ws[2].he }];
+  } };
+}
+const PLACE_PARTS = () => [...UNITS.map(letterPart), ...[1, 2, 3].map(wordsPart), digraphPart()];
 function PlacementTest() {
   if (!canPlay()) return;
   endRun();
-  let ui = 0, qi = 0, miss = 0, qs = placeQuestions(UNITS[0]);
-  const done = [];   // units the child knows
+  const parts = PLACE_PARTS();
+  let pi = 0, qi = 0, miss = 0, qs = parts[0].questions();
+  const done = [];   // the parts the child knows
   const next = ok => {
     if (!ok) miss++;
-    if (miss >= 2) return placeFinish(done, false);
+    if (miss >= 2) return placeFinish(done, parts.length);
     if (++qi < qs.length) return ask();
-    done.push(UNITS[ui]);
-    if (++ui >= UNITS.length) return placeFinish(done, true);
-    qi = 0; miss = 0; qs = placeQuestions(UNITS[ui]); ask();
+    done.push(parts[pi]);
+    if (++pi >= parts.length) return placeFinish(done, parts.length);
+    qi = 0; miss = 0; qs = parts[pi].questions(); ask();
   };
   function ask() {
     const app = screen('מבחן התחלה', false);
-    const u = UNITS[ui], q = qs[qi], x = findLetter(q.L), kw = x.kws[Math.floor(Math.random() * x.kws.length)];
-    const lower = q.type === 'low', show = c => lower ? c.toLowerCase() : c;
-    const head = h('div', { class: 'place-head' }, progressDots(UNITS.length, ui),
-      h('p', { class: 'sub' }, `חלק ${ui + 1} מתוך ${UNITS.length} · שאלה ${qi + 1} מתוך 3`));
-    const stop = h('div', { class: 'row' }, h('button', { class: 'link-btn', onclick: () => placeFinish(done, false) }, 'לעצור כאן ולהתחיל במפה'));
+    const q = qs[qi]; placeQ = q;
+    const head = h('div', { class: 'place-head' }, progressDots(parts.length, pi),
+      h('p', { class: 'sub' }, `חלק ${pi + 1} מתוך ${parts.length} · ${PART_NAMES[parts[pi].kind]} · שאלה ${qi + 1} מתוך ${qs.length}`));
+    const stop = h('div', { class: 'row' }, h('button', { class: 'link-btn', onclick: () => placeFinish(done, parts.length) }, 'לעצור כאן ולהתחיל במפה'));
     let answered = false;
     const after = (ok, ms) => { if (answered) return; answered = true; setTimeout(() => next(ok), ms); };
-    if (q.type === 'say') {
-      const sw = sayWordBox(kw.w, { onDone: ok => { Mastery.rec('W:' + kw.w, ok); after(ok, ok ? 1100 : 1600); } });
+    if (q.kind === 'say') {
+      const sw = sayWordBox(q.word, { onDone: ok => { Mastery.rec('W:' + q.word, ok); after(ok, ok ? 1100 : 1600); } });
       sw.classList.add('place-say');
       const dunno = h('button', { class: 'btn small secondary', type: 'button', onclick: () => { if (!answered) { dunno.disabled = true; after(false, 300); } } }, '🤷 ' + g('לא יודע', 'לא יודעת'));
       app.append(head, h('div', { class: 'prompt' }, 'מה המילה? ' + g('תגיד', 'תגידי') + ' אותה בקול באנגלית'),
-        h('div', { class: 'say-q' }, h('span', { class: 'say-letter en' }, q.L), h('span', { class: 'emoji' }, kw.e)),
-        h('p', { class: 'sub' }, kw.he), sw, h('div', { class: 'row' }, dunno), stop);
+        h('div', { class: 'say-q' }, q.letter ? h('span', { class: 'say-letter en' }, q.letter) : null, h('span', { class: 'emoji' }, q.emoji)),
+        h('p', { class: 'sub' }, q.he), sw, h('div', { class: 'row' }, dunno), stop);
       enter($('.say-q', app));
       return;
     }
-    const atEnd = !!kw.end, say = () => Speech.en(kw.w, .7);
-    const options = shuffle([q.L, ...shuffle(ALL_ABC.filter(c => c !== q.L)).slice(0, 3)]);
-    const msg = h('p', { class: 'sub' }, g('לחץ', 'לחצי') + ' על התמונה כדי לשמוע שוב');
-    const buttons = options.map(c => h('button', { class: 'choice en', type: 'button', 'aria-label': show(c) }, show(c)));
-    const choose = c => {
+    const say = q.hear ? () => Speech.en(q.hear, .7) : null;
+    const msg = h('p', { class: 'sub' }, say ? g('לחץ', 'לחצי') + ' על התמונה כדי לשמוע שוב' : q.he || '');
+    // whole words are wide: they get the row of word buttons; letters and pictures the square grid
+    const buttons = q.options.map(o => h('button', { class: (q.words ? 'opt en' : 'choice' + (q.pics ? '' : ' en')) + ' place-opt', type: 'button', 'aria-label': o.label }, o.label));
+    const box = h('div', { class: q.words ? 'opts row-opts' : 'choices' + (q.pics ? ' pics' : '') }, buttons);
+    const choose = o => {
       if (answered) return;
-      const ok = c === q.L, right = buttons[options.indexOf(q.L)];
+      const ok = o === q.ans, right = buttons[q.options.findIndex(x => x.val === q.ans)];
       right.classList.add('right'); pop(right);
-      if (!ok && c) { const b = buttons[options.indexOf(c)]; b.classList.add('wrong'); shake(b); }
-      msg.textContent = ok ? 'נכון! 🎉' : 'זו הייתה האות ' + show(q.L) + '. ממשיכים 🙂';
-      Mastery.rec('L:' + q.L, ok);
-      after(ok, ok ? 700 : 1400);
+      if (!ok && o != null) { const b = buttons[q.options.findIndex(x => x.val === o)]; b.classList.add('wrong'); shake(b); }
+      msg.replaceChildren(...(ok ? ['נכון! 🎉'] : q.wrong));
+      Mastery.rec(q.rec, ok);
+      after(ok, ok ? 700 : 1500);
     };
-    buttons.forEach((b, k) => b.addEventListener('click', () => choose(options[k])));
-    app.append(head, h('div', { class: 'prompt' }, (atEnd ? 'באיזו אות נגמרת המילה?' : 'באיזו אות מתחילה המילה?') + (lower ? ' (אות קטנה)' : '')),
-      speakerPic(kw.e, say), msg, h('div', { class: 'choices' }, buttons),
+    buttons.forEach((b, k) => b.addEventListener('click', () => choose(q.options[k].val)));
+    const shown = say ? speakerPic(q.pic, say) : q.pic ? h('div', { class: 'say-q' }, h('span', { class: 'emoji' }, q.pic)) : h('div', { class: 'place-word en' }, q.big);
+    app.append(head, h('div', { class: 'prompt' }, q.prompt), shown, msg, box,
       h('div', { class: 'row' }, h('button', { class: 'btn small secondary', type: 'button', onclick: () => choose(null) }, '🤷 ' + g('לא יודע', 'לא יודעת'))), stop);
-    enter($('.choices', app));
-    setTimeout(say, 350);
+    enter(box);
+    if (say) setTimeout(say, 350);
   }
   ask();
 }
 // the stations of a unit of letters: capitals, its words and its small letters (map v6)
-const unitStations = u => { const keys = [u === 'YZ' ? 'YZ-u' : u, u + '-w', u.toLowerCase()]; return MAP.filter(s => s.v === 6 && keys.includes(s.key)); };
-function placeFinish(units, all) {
+const unitStations = u => letterPart(u).stations();
+function placeFinish(parts, total) {
   const m = mapState();
-  for (const u of units) for (const st of unitStations(u)) if (!(st.id in m.pass)) m.pass[st.id] = 1;
+  for (const p of parts) for (const st of p.stations()) if (!(st.id in m.pass)) m.pass[st.id] = 1;
   saveMap(m);
   store.set('placed', 'test');
-  const bonus = units.length * PLACE_BONUS;
+  const bonus = parts.length * PLACE_BONUS;
   if (bonus) { state.stars += bonus; store.set('stars', state.stars); renderStars(); }
-  const at = firstOpen(m.pass), st = stationAt(at);
+  const at = firstOpen(m.pass), st = stationAt(at), all = parts.length === total;
+  const letters = parts.filter(p => p.kind === 'letters').map(p => p.id).join(''), words = parts.filter(p => p.kind === 'words').length;
   const app = screen('מבחן התחלה', false);
-  const big = h('div', { class: 'intro-emoji' }, units.length ? '🎉' : '🌱');
-  const letters = units.join('');
+  const big = h('div', { class: 'intro-emoji' }, parts.length ? '🎉' : '🌱');
   app.append(h('div', { class: 'lesson intro' }, big,
-      h('h2', null, units.length ? (all ? g('אתה יודע', 'את יודעת') + ' את כל האותיות!' : 'כל הכבוד!') : 'מתחילים מההתחלה'),
-      units.length ? h('p', null, 'אותיות שכבר ' + g('יודע', 'יודעת') + ': ', en(`${letters[0]}–${letters[letters.length - 1]}`)) : null,
-      h('p', null, units.length ? `${g('מתחיל', 'מתחילה')} במפה בתחנה ${at + 1}: ${stationTitle(st)}` : 'וזה בדיוק המקום הנכון. האותיות הראשונות מחכות במפה 💪'),
+      h('h2', null, parts.length ? (all ? g('אתה יודע', 'את יודעת') + ' את כל מה שבדקנו!' : 'כל הכבוד!') : 'מתחילים מההתחלה'),
+      letters ? h('p', null, 'אותיות שכבר ' + g('יודע', 'יודעת') + ': ', en(`${letters[0]}–${letters[letters.length - 1]}`)) : null,
+      words ? h('p', null, `מילים: ${words} מתוך 3 רמות`) : null,
+      parts.some(p => p.kind === 'digraphs') ? h('p', null, 'וגם צירופי אותיות, כמו ', en('sh'), ' ו־', en('ch'), ' 👏') : null,
+      h('p', null, parts.length ? `${g('מתחיל', 'מתחילה')} במפה בתחנה ${at + 1}: ${stationTitle(st)}` : 'וזה בדיוק המקום הנכון. האותיות הראשונות מחכות במפה 💪'),
       bonus ? h('p', null, `⭐ קיבלת ${bonus} כוכבים על מה שכבר ${g('יודע', 'יודעת')}`) : null),
     h('div', { class: 'place-btns' }, h('button', { class: 'btn green wide', onclick: () => store.get('intro', false) ? MapScreen() : Intro(() => MapScreen()) }, 'יאללה, למפה! 🗺️')));
-  enter($('.lesson', app)); pop(big); if (units.length) burst(big, 22);
+  enter($('.lesson', app)); pop(big); if (parts.length) burst(big, 22);
 }
 // the child's home: almost empty. The map first, everything else one tap away.
 // the moment the shop opens: a big message, once per child
