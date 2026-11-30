@@ -51,7 +51,7 @@ const scriptHashes = [...page.matchAll(/<script>([\s\S]*?)<\/script>/g)]
   .map(m => `'sha256-${crypto.createHash('sha256').update(m[1].replace(/\r\n?/g, '\n'), 'utf8').digest('base64')}'`);   // the HTML parser turns CRLF into LF before it checks the fingerprint
 const csp = [
   "default-src 'self'",
-  `script-src 'self' ${scriptHashes.join(' ')} https://www.gstatic.com https://apis.google.com`,
+  `script-src 'self' ${scriptHashes.join(' ')} https://apis.google.com`,   // the Firebase library is on our own site ('self'); apis.google.com = Google sign-in
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob:",
   "font-src 'self' data:",
@@ -82,6 +82,10 @@ fs.writeFileSync(path.join(root, 'docs', '.nojekyll'), '');
 // the game asks for this file to know if a newer version exists
 fs.writeFileSync(verFile, JSON.stringify({ version, built }) + '\n', 'utf8');
 console.log('version', version, built);
+
+// vendor/firebase -> docs/firebase: Google's sign-in library, served from our own site
+fs.mkdirSync(path.join(root, 'docs', 'firebase'), { recursive: true });
+for (const f of ['firebase-app.js', 'firebase-auth.js']) fs.copyFileSync(path.join(root, 'vendor', 'firebase', f), path.join(root, 'docs', 'firebase', f));
 
 // pwa/ -> docs/: install-as-app files (manifest, offline service worker, icons). Used only on the website.
 for (const f of fs.readdirSync(path.join(root, 'pwa'))) {

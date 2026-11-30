@@ -2810,6 +2810,7 @@ function ParentArea() {
     h('p', null, 'הילד מתקדם במפה: כל נושא מתחיל בשיעור, אחריו תרגול ובסוף בוחן. בכפתור "חזרה ושינון" נפתח כל שלב אחרי שהילד הגיע אליו במפה.'),
     h('p', null, 'לכל ילד יש התקדמות משלו. אם יוצאים באמצע סבב, הכפתור הירוק "להמשיך" מחזיר בדיוק לאותו מקום.'),
     h('p', null, 'כדאי להפעיל את הקול בטלפון: המשחק מקריא מילים באנגלית. אם אין קול, בדקו שמצב שקט כבוי ושהווליום פתוח.'),
+    h('p', null, '🔒 ', h('a', { href: 'privacy.html', target: '_blank', rel: 'noopener' }, 'מה נשמר ומי רואה: פרטיות ואבטחת מידע')),
     h('div', { class: 'row' }, h('button', { class: 'btn green wide', onclick: () => Home() }, '🔒 סיום ונעילה')));
   enter(kids);
 }
@@ -2907,7 +2908,9 @@ function afterUpdate() {
    offline) and copied to the parent's account, so it can continue on another phone.
    A file sent in WhatsApp cannot sign in, so there everything stays on the phone like before.
    ========================================================= */
-const FB_LIB = 'https://www.gstatic.com/firebasejs/13.1.0/';   // Google's own CDN, pinned version
+// Google's Firebase library (13.1.0), kept on our own site (vendor/firebase, copied by the build): no script from another site
+// runs in the game, so nothing can change under us. vendor/firebase/SOURCE.txt says where it came from.
+const FB_LIB = new URL('firebase/', location.href).href;
 const FB_CONFIG = {
   apiKey: 'AIzaSyCnauAFLGJR5vAVBFBIiCNzbiuTgEeAOfI', authDomain: 'english-letters-game.firebaseapp.com',
   projectId: 'english-letters-game', appId: '1:70760524380:web:d83fb5bd6a81130ccb1499',
@@ -3390,7 +3393,7 @@ function LoginScreen() {
         h('div', { class: 'copy' },
           h('p', null, 'בלי פרסומות ובלי מעקב. נשמרים רק השם והמייל של ההורה, ולכל ילד כינוי, דמות והתקדמות.'),
           h('div', null, b2, e2)))),
-    h('footer', { class: 'wfoot' }, h('p', null, 'משחק אנגלית לילדים שמדברים עברית.'), h('div', { class: 'big' }, 'YallABC')));
+    h('footer', { class: 'wfoot' }, h('p', null, 'משחק אנגלית לילדים שמדברים עברית. ', h('a', { href: 'privacy.html', style: 'color:inherit' }, 'פרטיות ואבטחת מידע')), h('div', { class: 'big' }, 'YallABC')));
   app.append(page);
   Cloud.load().catch(() => {});   // ready before the tap, so the Google window opens right away
   welcomeMotion(page);

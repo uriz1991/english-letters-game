@@ -1,0 +1,5 @@
+Firebase JS SDK 13.1.0, downloaded 2026-11-30 from https://www.gstatic.com/firebasejs/13.1.0/ (Google's own CDN).
+Only change: firebase-auth.js imports ./firebase-app.js instead of the gstatic URL.
+sha256 of the files as downloaded:
+5f9f6e699f201010941ff6e116b7dbfc5794ab7b4524875d1a734acdd2994d06 *firebase-app.js
+72decbdf62edb7d86249db701206bf08a6ef694ac1a96105b9aac7c3cecb0d0d *firebase-auth.js
