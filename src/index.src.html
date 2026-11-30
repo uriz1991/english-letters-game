@@ -176,6 +176,12 @@ img.avw{width:1.3em;height:1.3em;border-radius:24%;vertical-align:middle;display
 .place-btns{display:grid;gap:12px;margin:16px 0}
 .place-btns .sub{margin:0}
 .place-head{text-align:center}
+.say-step-head{text-align:center;margin-top:8px}
+.say-step-tag{display:inline-block;background:var(--green-soft);border-radius:999px;padding:4px 14px;font-size:15px;font-weight:700}
+.say-step{background:var(--card);border-radius:24px;padding:16px;text-align:center;box-shadow:0 5px 0 var(--line);margin:12px 0}
+.say-step .emoji{display:block;font-size:84px;line-height:1.15}
+.say-step-word{font-size:52px;font-weight:700;direction:ltr;line-height:1.2}
+.say-step .sub{margin:4px 0 0}
 .place-word{font-size:56px;font-weight:700;text-align:center;direction:ltr;margin:14px 0 6px}
 .place-head .sub{margin:4px 0 0}
 .place-say .speak-row .secondary{display:none}
@@ -1353,6 +1359,26 @@ function sayPoints(passed, stageKey) {
   if (passed) return Guard.star(stageKey);
   runAdd(99);   // counts as a round on the map, with 0 points
   return 0;
+}
+/* Speaking as a step of its own (the parent asked: a step forward in the round, not a box under the exercise).
+   The child answered right; a moment later the round moves on to this screen: the picture, the word, the mic.
+   o.next = the round's own "next" button, shown when the say-it box is done. */
+function sayNext(go) {
+  const seq = screenSeq;   // the child may leave in the meantime: then do nothing
+  setTimeout(() => { if (screenSeq === seq) go(); }, 1500);
+}
+function SayStep(o) {
+  const app = screen(o.title);
+  const card = h('div', { class: 'say-step' }, h('span', { class: 'emoji' }, o.emoji), h('div', { class: 'say-step-word en' }, o.shown), o.he ? h('p', { class: 'sub' }, o.he) : null);
+  const sw = sayWordBox(o.word, { onDone: ok => {
+    o.onDone(ok); o.next.classList.remove('hidden');
+    setTimeout(() => o.next.scrollIntoView({ behavior: 'smooth', block: 'end' }), 200);
+  } });
+  app.append(o.dots, h('div', { class: 'say-step-head' }, h('span', { class: 'say-step-tag' }, '🎤 עכשיו בקול')),
+    h('div', { class: 'prompt' }, g('תגיד', 'תגידי') + ' את המילה באנגלית'), card, sw, o.next);
+  // the new step comes in from the reading direction's "forward" side (left, in Hebrew)
+  if (G) G.from(card, { x: -60, opacity: 0, duration: .45, ease: 'power3.out', clearProps: 'transform,opacity' });
+  enter(sw);
 }
 function markSpoken() {
   const k = dayKey(); state.spoken[k] = (state.spoken[k] || 0) + 1;
@@ -4091,15 +4117,13 @@ function StageListen(res) {
           info.innerHTML = '';
           info.append('האות ', en(show(item.L)), ' נשמעת כמו ', h('b', null, item.snd), ` · ${kw.he}`);
           info.classList.remove('hidden');
-          // now say the word out loud: part of the round. Points and "next" only after it (90+, or 3 tries with 0 points)
-          const sw = sayWordBox(kw.w, { show: shown, emoji: kw.e, onDone: ok => {
-            earned += sayPoints(ok, SK); nextBtn.classList.remove('hidden');
-            save(round + 1 < ROUNDS ? round + 1 : round);
-          } });
-          info.after(sw); enter(sw);
-          msg.textContent = 'נכון! 🎉 ' + g('עכשיו תגיד', 'עכשיו תגידי') + ' את המילה בקול 🎤';
+          msg.textContent = 'נכון! 🎉';
           pop(reveal);
           Speech.en(kw.w, .7);
+          // now say the word out loud: the round's next step, on its own screen. Points and "next" only after it
+          // (70+, or 3 tries with 0 points)
+          sayNext(() => SayStep({ title: rv ? 'חזרה: מה שמעת?' : 'מה שמעת?', dots: progressDots(ROUNDS, round), word: kw.w, shown, emoji: kw.e, he: kw.he, next: nextBtn,
+            onDone: ok => { earned += sayPoints(ok, SK); save(round + 1 < ROUNDS ? round + 1 : round); } }));
         } else {
           b.classList.add('wrong'); shake(b); firstTry = false; Guard.miss();
           msg.textContent = 'כמעט! ' + g('הקשב', 'הקשיבי') + (atEnd ? ' לצליל האחרון ' : ' לצליל הראשון ') + g('ונסה', 'ונסי') + ' שוב 🙂';
