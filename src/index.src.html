@@ -209,7 +209,7 @@ img.avw{width:1.3em;height:1.3em;border-radius:24%;vertical-align:middle;display
 .pa-chips{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 10px}
 .pa-chip{border:0;color:var(--ink);font-size:16px;border-radius:12px;padding:9px 12px;min-height:40px;background:var(--blue-soft)}
 .pa-chip.on{background:var(--blue);color:#fff}
-.pa-help summary{cursor:pointer;font-weight:700}
+.pa-guide p{text-align:right;line-height:1.6}
 .pa-kid.me{box-shadow:0 0 0 3px var(--blue),0 3px 0 var(--line)}
 .pa-top{display:flex;align-items:center;gap:10px}
 .pa-top .av{font-size:38px;line-height:1}
@@ -1703,7 +1703,7 @@ let cleanup = null;
 /* Learning time counts only on screens where the child really learns or practises (lessons, stations, stages),
    never on the menus, the map, settings, the shop, the parents area or the result screens. */
 const NOT_LEARNING = new Set(['YallABC', 'המפה', 'חזרה ושינון', 'כותבים', 'ההגדרות שלי', 'האזור שלי', 'הדמות שלי', 'החנות',
-  'טבלת האלופים', 'איך משחקים', 'אזור ההורים', 'פרטי ילד', 'דוחות', 'הגדרות לימוד', 'משפחה ושיתוף', 'חשבון והגדרות', 'מבחן דילוג', 'דוח להורים', 'מי משחק?', 'עריכת ילדים', 'עריכת פרופיל', 'ילד חדש', 'כל הכבוד!', 'עברת!', 'עוד קצת', 'תיבת הפתעה']);
+  'טבלת האלופים', 'איך משחקים', 'אזור ההורים', 'מדריך להורים', 'פרטי ילד', 'דוחות', 'הגדרות לימוד', 'משפחה ושיתוף', 'חשבון והגדרות', 'מבחן דילוג', 'דוח להורים', 'מי משחק?', 'עריכת ילדים', 'עריכת פרופיל', 'ילד חדש', 'כל הכבוד!', 'עברת!', 'עוד קצת', 'תיבת הפתעה']);
 let learningNow = false;
 let screenSeq = 0;   // goes up on every new screen (lets a delayed message know the child moved on)
 function screen(title, showBack = true) {
@@ -1841,7 +1841,7 @@ function Intro(then) {
       h('div', { class: 'row' },
         k > 0 ? h('button', { class: 'btn secondary', onclick: () => { k--; show(); } }, '→ הקודם') : null,
         h('button', { class: 'btn green', onclick: () => { if (last) return finish(); k++; show(); } }, last ? 'יאללה, מתחילים! 🚀' : 'הבא ←')),
-      last ? null : h('div', { class: 'row' }, h('button', { class: 'link-btn', onclick: finish }, 'דילוג')));
+      last ? '' : h('div', { class: 'row' }, h('button', { class: 'link-btn', onclick: finish }, 'דילוג')));
     enter($('.lesson', app)); pop(big);
   };
   show();
@@ -2807,6 +2807,7 @@ function ParentArea(section) {
   Guard.reset();
   menu = 'parents';
   if (section && PA_SECTIONS[section]) return PA_SECTIONS[section]();
+  if (!RAW.get('paGuide', false)) return ParentGuide(() => ParentArea());
   const app = screen('אזור ההורים');
   const today = dayKey();
   const kids = h('div', { class: 'pa-kids', id: 'kidsBox' }, kidBoard().map(r => {
@@ -2826,7 +2827,8 @@ function ParentArea(section) {
       tile('t2', '🎯', 'לימוד', 'יעד יומי, נושאים, טיימר', () => ParentArea('learn')),
       famTile,
       tile('t4', '⚙️', 'חשבון', 'קוד הורים, דיבור, פרטיות ומחיקה', () => ParentArea('account'))),
-    h('div', { class: 'row' }, h('button', { class: 'btn green wide', onclick: () => Home() }, '🔒 סיום ונעילה')));
+    h('div', { class: 'row' }, h('button', { class: 'btn green wide', onclick: () => Home() }, '🔒 סיום ונעילה')),
+    h('div', { class: 'row' }, h('button', { class: 'link-btn', onclick: () => ParentGuide(() => ParentArea()) }, '📖 מדריך להורים')));
   enter(kids);
   // requests waiting for this family's parent: a child's phone, or another parent
   if (Sync.on() && !Family.co() && navigator.onLine) FamilyApi.requests().then(rs => {
@@ -2904,12 +2906,42 @@ function PaAccount() {
       'זו נעילה נגד ילדים, לא הגנה מפני פריצה.'),
     h('button', { class: 'btn secondary small', onclick: () => ParentGate(() => reopenParents('pinBox'), null, 'new') }, '🔑 החלפת הקוד'));
   app.append(...[accountBox(), pinBox, speakSettings(), installHelp(), updateBox()].filter(Boolean),
-    h('details', { class: 'card pa-help' }, h('summary', null, '❓ איך זה עובד'),
-      h('p', null, 'את הקול שמקריא את המילים הילד בוחר לבד, ב"ההגדרות שלי".'),
-      h('p', null, 'הילד מתקדם במפה: כל נושא מתחיל בשיעור, אחריו תרגול ובסוף בוחן. בכפתור "חזרה ושינון" נפתח כל שלב אחרי שהילד הגיע אליו במפה.'),
-      h('p', null, 'לכל ילד יש התקדמות משלו. אם יוצאים באמצע סבב, הכפתור הירוק "להמשיך" מחזיר בדיוק לאותו מקום.'),
-      h('p', null, 'כדאי להפעיל את הקול בטלפון: המשחק מקריא מילים באנגלית. אם אין קול, בדקו שמצב שקט כבוי ושהווליום פתוח.')),
+    h('div', { class: 'row' }, h('button', { class: 'btn secondary wide', onclick: () => ParentGuide(() => ParentArea('account')) }, '📖 מדריך להורים: כל האפשרויות')),
     h('p', null, '🔒 ', h('a', { href: 'privacy.html', target: '_blank', rel: 'noopener' }, 'מה נשמר ומי רואה: פרטיות ואבטחת מידע')));
+}
+/* A short guide for parents: every option and where it is. Shown once on this phone, before the first child is added
+   (or the first time the parents area opens, for a family that already plays). Reopened from the dashboard or "account". */
+const PA_GUIDE = first => [
+  ['👋', 'ברוכים הבאים ל־YallABC', 'מדריך קצר להורים: מה יש במשחק, ואיפה מוצאים כל דבר. לוקח דקה.' + (first ? ' אחריו מוסיפים את הילד הראשון.' : '')],
+  ['🗺️', 'הילד לומד במפה', 'הולכים בשביל מתחנה לתחנה: אותיות גדולות, אותיות קטנות, הברות, מילים ומשפטים. כל נושא מתחיל בשיעור, אחריו תרגול ובסוף בוחן. יוצאים באמצע? הכפתור הירוק "להמשיך" מחזיר בדיוק לאותו מקום. בכפתור "חזרה ושינון" מתרגלים שוב כל מה שכבר נלמד.'],
+  ['🧭', 'מבחן דילוג', 'ילד שכבר יודע קצת אנגלית עושה מבחן קצר, וכל מה שהוא כבר יודע נפתח במפה. המבחן מוצע בהתחלה, ואפשר לעשות אותו שוב מתי שרוצים מהדף של הילד. שום דבר שכבר עבר לא נמחק.'],
+  ['🔒', 'אזור ההורים וקוד ההורים', 'במסך הבית של הילד יש קישור "להורים". בכניסה הראשונה בוחרים קוד של 4 ספרות. בלעדיו ילדים לא יכולים להחליף ילד, למחוק התקדמות או לשנות את הטיימר. שכחתם את הקוד? נכנסים שוב עם גוגל ובוחרים קוד חדש.'],
+  ['🧒', 'כרטיס לכל ילד', 'בראש אזור ההורים יש כרטיס לכל ילד. הטבעת הירוקה מתמלאת לפי הדקות של היום מול היעד היומי. נגיעה בכרטיס פותחת את הדף של הילד: דוח, עריכת שם ודמות, להעביר אליו את המשחק, הגדרות לימוד, מבחן דילוג וקישור לטלפון שלו. הכרטיס "ילד חדש" מוסיף ילד.'],
+  ['📊', 'דוחות', 'לכל ילד: כמה זמן למד, אילו מילים עוד קשות לו ומה כבר הצליח, ומתי נראה שהוא מנחש במקום לחשוב.'],
+  ['🎯', 'לימוד', 'יעד יומי בדקות: כשמגיעים אליו מקבלים מדבקה, ויום אחרי יום נבנה רצף 🔥. בנוסף: נושאים להתמקד בהם, טיימר שעוצר את המשחק אחרי זמן שבחרתם, ואיפוס התקדמות. ההגדרות נשמרות לכל ילד בנפרד.'],
+  ['👪', 'משפחה', 'אחרי כניסה עם גוגל: מצרפים הורה נוסף, שולחים לילד קישור לטלפון שלו (פעם אחת, בלי חשבון גוגל, ואתם מאשרים), ובוחרים אם הילדים מופיעים בטבלת האלופים של כל השחקנים. בקשה שמחכה לאישור מופיעה בראש אזור ההורים עם נקודה אדומה, ומאשרים במקום.'],
+  ['⚙️', 'חשבון והגדרות', 'החשבון והסנכרון בין טלפונים, החלפת קוד ההורים, בדיקת ההגייה בדיבור, התקנה כאפליקציה במסך הבית, עדכון גרסה, ומה נשמר ומי רואה. שם גם הכפתור שמוחק את כל המידע.'],
+  ['🔊', 'קול', 'המשחק מקריא מילים באנגלית, אז כדאי שהקול בטלפון יהיה פתוח ומצב שקט כבוי. את הקול שמקריא הילד בוחר לבד, ב"ההגדרות שלי".'],
+  ['✅', 'סיום ונעילה', 'כשמסיימים באזור ההורים לוחצים "סיום ונעילה", והילד חוזר למשחק. את המדריך הזה אפשר לפתוח שוב מאזור ההורים, בכפתור "מדריך להורים".'],
+];
+function ParentGuide(then) {
+  endRun();
+  const first = !Profiles.list().length, cards = PA_GUIDE(first);
+  let k = 0;
+  const finish = () => { RAW.set('paGuide', true); then(); };
+  const show = () => {
+    const [e, t, d] = cards[k], last = k === cards.length - 1;
+    const app = screen('מדריך להורים', false);
+    const big = h('div', { class: 'intro-emoji' }, e);
+    app.append(progressDots(cards.length, k),
+      h('div', { class: 'lesson intro pa-guide' }, big, h('h2', null, t), h('p', null, d)),
+      h('div', { class: 'row' },
+        k > 0 ? h('button', { class: 'btn secondary', onclick: () => { k--; show(); } }, '→ הקודם') : null,
+        h('button', { class: 'btn green', onclick: () => { if (last) return finish(); k++; show(); } }, last ? (first ? '➕ מוסיפים את הילד הראשון' : 'הבנתי ✅') : 'הבא ←')),
+      last ? '' : h('div', { class: 'row' }, h('button', { class: 'link-btn', onclick: finish }, first ? 'דילוג, מוסיפים ילד' : 'דילוג')));
+    enter($('.lesson', app)); pop(big);
+  };
+  show();
 }
 // learning topics for this child: what to focus on (free practice and endless stations). The map keeps its order.
 function focusSettings() {
@@ -4076,7 +4108,7 @@ function installHelp() {
 function ProfilePicker(editing) {
   if (Family.kid()) return Profiles.get(Family.kid()) ? (loadProfile(Family.kid()), Start()) : KidDevice();
   const list = Profiles.list();
-  if (!list.length) return ProfileForm();
+  if (!list.length) return RAW.get('paGuide', false) ? ProfileForm() : ParentGuide(() => ProfileForm());
   // a child is playing: switching to another child (or editing) is for parents. No child yet = anyone picks.
   if ((PID || editing) && !Lock.open) return ParentGate(() => ProfilePicker(editing));
   const app = screen(editing ? 'עריכת ילדים' : 'מי משחק?', !!PID || !!editing);
